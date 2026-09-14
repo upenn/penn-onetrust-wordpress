@@ -25,9 +25,13 @@ Companion plugin to the University of Pennsylvania's OneTrust Implementation & R
 == Installation ==
 
 1. Copy the `penn-onetrust` folder to `wp-content/plugins/` and activate the plugin.
-2. Open Settings → Penn OneTrust, paste your site's OneTrust domain script ID, and save.
+2. Open Settings → Penn OneTrust. The property ID ("domain script ID") is pre-filled with this site's default; edit it only if OneTrust issues a new one.
 3. Click "Verify head order now" and address any warning.
 4. Open Tools → OneTrust audit and run the first scan.
+
+== Testing with the test script ==
+
+OneTrust serves a test version of the consent scripts when you append `-test` to the property ID, e.g. `019efefd-xxxx-test`. On a test/staging environment (such as a Pantheon multidev), enter the ID with the `-test` suffix in Settings → Penn OneTrust: the banner and cookie behavior run exactly as in production, but consent data is not recorded against the production property. Remove the `-test` suffix before going live.
 
 == Changelog ==
 

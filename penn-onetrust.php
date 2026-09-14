@@ -26,6 +26,15 @@ namespace PennOnetrust;
 
 defined('ABSPATH') || exit;
 
+/**
+ * Property ID ("domain script ID") pre-populated in the settings field on
+ * activation — the university-wide OneTrust property (as served on
+ * www.upenn.edu). Override with the 'penn_onetrust_default_domain_script'
+ * filter if a site ever needs a different one. Appending "-test" to the ID
+ * in the settings field loads OneTrust's test script instead of production.
+ */
+const DEFAULT_DOMAIN_SCRIPT = '019efefd-a67f-723b-a8f3-c265c8af6b83';
+
 require_once __DIR__ . '/includes/embed/Finding.php';
 require_once __DIR__ . '/includes/embed/RemediationResult.php';
 require_once __DIR__ . '/includes/embed/EmbedHandlerInterface.php';
@@ -43,7 +52,7 @@ require_once __DIR__ . '/includes/embed/EmbedEngine.php';
  */
 function default_options(): array {
 	return [
-		'domain_script'      => '',
+		'domain_script'      => apply_filters('penn_onetrust_default_domain_script', DEFAULT_DOMAIN_SCRIPT),
 		'script_injection'   => 'plugin', // 'plugin' | 'manual'.
 		'mode'               => 'report_only', // 'report_only' | 'auto_fix'.
 		'vimeo_dnt_value'    => '1',

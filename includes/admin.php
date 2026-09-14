@@ -543,7 +543,7 @@ function render_settings_page(): void {
 	echo '<form method="post" action="' . esc_url($form_url) . '" class="penn-onetrust-form">';
 	echo '<details open class="penn-onetrust-form-section"><summary>OneTrust consent scripts</summary>';
 	echo '<table class="form-table">';
-	echo '<tr><th>Domain script ID</th><td><input type="text" class="regular-text" name="penn_onetrust[domain_script]" value="' . esc_attr($options['domain_script']) . '" placeholder="e.g. 019efefd-…"><p class="description">The GUID from your site’s OneTrust snippet. The plugin never sends it anywhere except cdn.cookielaw.org.</p></td></tr>';
+	echo '<tr><th>Domain script ID</th><td><input type="text" class="regular-text" name="penn_onetrust[domain_script]" value="' . esc_attr($options['domain_script']) . '" placeholder="e.g. 019efefd-…"><p class="description">The GUID from your site’s OneTrust snippet, pre-filled with this site’s property ID (edit it if needed). The plugin never sends it anywhere except cdn.cookielaw.org. To test, add “-test” to the end of the ID (e.g. <code>019efefd-…-test</code>) — OneTrust then serves the test script and consent banner, so nothing is recorded against production consent data. Remove “-test” before launch.</p></td></tr>';
 	echo '<tr><th>Injection</th><td>';
 	echo '<label><input type="radio" name="penn_onetrust[script_injection]" value="plugin" ' . checked($options['script_injection'], 'plugin', FALSE) . '> Inject with this plugin (recommended)</label><br>';
 	echo '<label><input type="radio" name="penn_onetrust[script_injection]" value="manual" ' . checked($options['script_injection'], 'manual', FALSE) . '> Manual — I will paste the snippet into my theme</label>';
