@@ -45,6 +45,8 @@ require_once __DIR__ . '/includes/embed/AbstractFlagHandler.php';
 require_once __DIR__ . '/includes/embed/GoogleMapsHandler.php';
 require_once __DIR__ . '/includes/embed/WistiaHandler.php';
 require_once __DIR__ . '/includes/embed/BoxHandler.php';
+require_once __DIR__ . '/includes/embed/ProviderCatalog.php';
+require_once __DIR__ . '/includes/embed/CatalogHandler.php';
 require_once __DIR__ . '/includes/embed/EmbedEngine.php';
 
 /**
