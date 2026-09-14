@@ -354,7 +354,7 @@ function handle_verify(): void {
  */
 function render_header(string $title, string $subtitle, array $statuses = []): void {
 	echo '<div class="penn-onetrust"><header class="penn-onetrust-hero"><div class="penn-onetrust-hero__main">';
-	echo '<p class="penn-onetrust-hero__eyebrow">University of Pennsylvania &middot; Web Compliance</p>';
+	echo '<p class="penn-onetrust-hero__eyebrow">University of Pennsylvania</p>';
 	echo '<h1 class="penn-onetrust-hero__title">' . esc_html($title) . '</h1>';
 	echo '<p class="penn-onetrust-hero__sub">' . esc_html($subtitle) . '</p>';
 	echo '</div></header>';

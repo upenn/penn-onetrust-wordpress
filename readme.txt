@@ -1,5 +1,5 @@
 === Penn OneTrust Implementation & Remediation ===
-Contributors: upenn-webcompliance
+Contributors: upenn
 Tags: cookies, gdpr, privacy, onetrust, consent
 Requires at least: 6.2
 Requires PHP: 8.0
