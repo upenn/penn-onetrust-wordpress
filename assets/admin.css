@@ -520,6 +520,16 @@
   margin: 0;
   padding: 0 1.25rem 0.5rem;
 }
+/* Table-box padding is unreliable on core .form-table (collapsed borders);
+   inset the cells themselves so labels and controls clear the card edge. */
+.penn-onetrust-form-section .form-table th,
+.penn-onetrust-form-section .form-table td {
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+.penn-onetrust-form-section .form-table th {
+  padding-top: 1.25rem;
+}
 .penn-onetrust-form-section .form-table th {
   color: var(--penn-text);
   font-family: var(--penn-font-sans);
