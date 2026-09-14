@@ -42,7 +42,10 @@ add_action('admin_menu', function (): void {
 
 add_action('admin_enqueue_scripts', function (string $hook): void {
 	if (str_contains($hook, 'penn-onetrust')) {
-		wp_enqueue_style('penn-onetrust-admin', plugins_url('assets/admin.css', dirname(__DIR__)));
+		// plugins_url() needs a file path inside the plugin folder; passing the
+		// bare directory drops the folder from the URL (assets 404 -> unstyled).
+		$css = dirname(__DIR__) . '/assets/admin.css';
+		wp_enqueue_style('penn-onetrust-admin', plugins_url('assets/admin.css', dirname(__DIR__) . '/penn-onetrust.php'), [], (string) filemtime($css));
 	}
 });
 
@@ -436,6 +439,7 @@ function render_audit_page(): void {
 	}
 	else {
 		$status_labels = ['fixable' => 'Auto-fix available', 'manual' => 'Needs attention', 'compliant' => 'Already compliant'];
+		echo '<div class="penn-onetrust-panel">';
 		echo '<table class="widefat striped penn-onetrust-table"><thead><tr><th>Embed</th><th>Status</th><th>Where</th><th>URL / detail</th></tr></thead><tbody>';
 		foreach ($rows as $row) {
 			$edit = get_edit_post_link((int) $row['post_id']);
@@ -472,6 +476,7 @@ function render_audit_page(): void {
 		if (!empty($results['truncated'])) {
 			echo '<p class="penn-onetrust-meta">Showing the first ' . count($rows) . ' findings; export the CSV for the complete list.</p>';
 		}
+		echo '</div>';
 	}
 
 	render_log_table();
@@ -490,6 +495,7 @@ function render_log_table(): void {
 		return;
 	}
 	$action_labels = ['fixed' => 'Fixed', 'rolled_back' => 'Rolled back'];
+	echo '<div class="penn-onetrust-panel">';
 	echo '<table class="widefat striped penn-onetrust-table penn-onetrust-table--log"><thead><tr><th>When</th><th>Action</th><th>Where</th><th>What changed</th><th></th></tr></thead><tbody>';
 	foreach ($entries as $entry) {
 		printf('<tr><td>%s</td>', esc_html(get_date_from_gmt(gmdate('Y-m-d H:i:s', (int) $entry['created']), 'Y-m-d H:i')));
@@ -505,7 +511,7 @@ function render_log_table(): void {
 		}
 		echo '</tr>';
 	}
-	echo '</tbody></table>';
+	echo '</tbody></table></div>';
 }
 
 /**

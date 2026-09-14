@@ -1,22 +1,42 @@
 /**
  * Penn-branded admin styles for the WordPress companion plugin.
- * Same palette (Penn Blue #011F5B dominant, Penn Red #990000 accents) and
- * typography rules (EB Garamond / Roboto stacks, no third-party font loads)
- * as the Drupal module admin CSS.
+ * Palette and typography per https://branding.web-resources.upenn.edu:
+ * Penn Blue #011F5B dominant, Penn Red #990000 emphasis, Light Blue #82AFD3
+ * and Gold #F2C100 as sparing accents, Light Gray surfaces. EB Garamond for
+ * display type, Roboto for UI — system fallback stacks only (no font loads
+ * inside wp-admin), matching the Drupal module's admin CSS.
  */
+
 .penn-onetrust,
 .penn-onetrust-form,
 .penn-onetrust-table {
   --penn-blue: #011f5b;
+  --penn-blue-soft: rgba(1, 31, 91, 0.08);
   --penn-red: #990000;
+  --penn-red-soft: rgba(153, 0, 0, 0.08);
   --penn-light-blue: #82afd3;
+  --penn-light-blue-soft: rgba(130, 175, 211, 0.22);
   --penn-gold: #f2c100;
-  --penn-gray-bg: #f7f7f7;
-  --penn-gray-border: #f2f2f2;
+  --penn-gold-ink: #6e5500;
+  --penn-gold-soft: rgba(242, 193, 0, 0.18);
+  --penn-surface: #ffffff;
+  --penn-surface-tint: #f7f7f7;
+  --penn-surface-tint-2: #f2f2f2;
+  --penn-border: #e3e3e3;
+  --penn-text: #000000;
   --penn-text-muted: #5b5b5b;
   --penn-font-serif: 'EB Garamond', Georgia, 'Times New Roman', serif;
   --penn-font-sans: Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
   --penn-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --penn-radius: 10px;
+  --penn-shadow: 0 1px 2px rgba(1, 31, 91, 0.06), 0 2px 8px rgba(1, 31, 91, 0.05);
+}
+
+/* ------------------------------------------------------------------ base */
+.penn-onetrust {
+  font-family: var(--penn-font-sans);
+  color: var(--penn-text);
+  max-width: 72rem;
 }
 
 /* ------------------------------------------------------------------ hero */
@@ -26,14 +46,15 @@
   justify-content: space-between;
   gap: 1.5rem;
   flex-wrap: wrap;
-  background: var(--penn-blue) !important;
+  background: var(--penn-blue);
   color: #fff;
-  border-radius: 8px;
-  padding: 1.75rem 2rem 1.5rem;
-  box-shadow: 0 1px 3px rgba(1, 31, 91, 0.25);
+  border-radius: var(--penn-radius);
+  padding: 2rem 2.25rem 1.75rem;
+  box-shadow: 0 2px 10px rgba(1, 31, 91, 0.28);
   position: relative;
   overflow: hidden;
 }
+/* Baseline rule: gold primary, light-blue accent — small, deliberate. */
 .penn-onetrust-hero::after {
   content: '';
   position: absolute;
@@ -41,86 +62,61 @@
   right: 0;
   bottom: 0;
   height: 3px;
-  background: linear-gradient(to right, var(--penn-gold) 0, var(--penn-gold) 72px, var(--penn-light-blue) 72px, var(--penn-light-blue) 128px, transparent 128px);
+  background: linear-gradient(
+    to right,
+    var(--penn-gold) 0,
+    var(--penn-gold) 72px,
+    var(--penn-light-blue) 72px,
+    var(--penn-light-blue) 128px,
+    transparent 128px
+  );
 }
 .penn-onetrust-hero__eyebrow {
   font-family: var(--penn-font-sans);
   font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--penn-light-blue);
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.5rem;
 }
 .penn-onetrust-hero__title {
   font-family: var(--penn-font-serif);
   font-weight: 500;
-  font-size: 1.85rem;
-  line-height: 1.15;
-  margin: 0 0 0.5rem;
+  font-size: 2.1rem;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  margin: 0 0 0.55rem;
+}
+.penn-onetrust .penn-onetrust-hero__title,
+.penn-onetrust .penn-onetrust-hero__title h1 {
   color: #fff;
 }
 .penn-onetrust-hero__sub {
   font-family: var(--penn-font-sans);
-  font-size: 0.86rem;
-  line-height: 1.5;
-  max-width: 46rem;
+  font-size: 0.88rem;
+  font-weight: 300;
+  line-height: 1.6;
+  max-width: 48rem;
   margin: 0;
-  color: rgba(255, 255, 255, 0.82);
-}
-.penn-onetrust-modechip {
-  display: inline-block;
-  font-family: var(--penn-font-sans);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 0.4rem 0.85rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  color: #fff;
-  white-space: nowrap;
-}
-.penn-onetrust-modechip--auto_fix {
-  background: var(--penn-gold);
-  border-color: var(--penn-gold);
-  color: var(--penn-blue);
-}
-
-/* --------------------------------------------------------------- notices */
-.penn-onetrust-notice {
-  font-family: var(--penn-font-sans);
-  font-size: 0.86rem;
-  line-height: 1.55;
-  background: var(--penn-gray-bg);
-  border: 1px solid var(--penn-gray-border);
-  border-left: 4px solid var(--penn-light-blue);
-  border-radius: 6px;
-  padding: 0.8rem 1rem;
-  margin: 1rem 0 0;
-}
-.penn-onetrust-notice--error {
-  background: rgba(153, 0, 0, 0.05);
-  border-left-color: var(--penn-red);
-}
-.penn-onetrust-notice a {
-  color: var(--penn-red);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 /* ---------------------------------------------------------- status strip */
 .penn-onetrust-status {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 0.75rem;
   margin-top: 1rem;
 }
 .penn-onetrust-status__item {
-  background: #fff;
-  border: 1px solid var(--penn-gray-border);
-  border-left: 4px solid var(--penn-light-blue);
-  border-radius: 6px;
-  padding: 0.7rem 0.9rem;
+  background: var(--penn-surface);
+  border: 1px solid var(--penn-border);
+  border-left: 3px solid var(--penn-light-blue);
+  border-radius: 8px;
+  padding: 0.75rem 1rem 0.7rem;
   font-family: var(--penn-font-sans);
+  box-shadow: var(--penn-shadow);
 }
 .penn-onetrust-status__item--warn {
   border-left-color: var(--penn-gold);
@@ -130,114 +126,215 @@
 }
 .penn-onetrust-status__label {
   display: block;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
   color: var(--penn-text-muted);
-  margin-bottom: 0.2rem;
+  margin-bottom: 0.25rem;
 }
 .penn-onetrust-status__value {
-  font-size: 0.86rem;
-  color: #000;
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 400;
+  color: var(--penn-text);
   word-break: break-word;
 }
 
 /* ----------------------------------------------------------- summary cards */
 .penn-onetrust-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 0.75rem;
   margin-top: 0.75rem;
 }
 .penn-onetrust-card {
-  background: #fff;
-  border: 1px solid var(--penn-gray-border);
-  border-radius: 6px;
-  padding: 0.85rem 1rem 0.75rem;
+  position: relative;
+  overflow: hidden;
+  background: var(--penn-surface);
+  border: 1px solid var(--penn-border);
+  border-radius: 8px;
+  padding: 1rem 1.1rem 0.9rem;
   font-family: var(--penn-font-sans);
   text-align: left;
+  box-shadow: var(--penn-shadow);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.penn-onetrust-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(1, 31, 91, 0.08), 0 6px 16px rgba(1, 31, 91, 0.08);
+}
+.penn-onetrust-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--penn-blue);
+}
+.penn-onetrust-card--red::before {
+  background: var(--penn-red);
+}
+.penn-onetrust-card--gold::before {
+  background: var(--penn-gold);
+}
+.penn-onetrust-card--gray::before {
+  background: var(--penn-border);
 }
 .penn-onetrust-card__value {
   display: block;
   font-family: var(--penn-font-serif);
-  font-size: 1.9rem;
+  font-size: 2.1rem;
+  font-weight: 500;
   line-height: 1;
   color: var(--penn-blue);
 }
 .penn-onetrust-card--red .penn-onetrust-card__value {
   color: var(--penn-red);
 }
+.penn-onetrust-card--gold .penn-onetrust-card__value {
+  color: var(--penn-gold-ink);
+}
+.penn-onetrust-card--gray .penn-onetrust-card__value {
+  color: var(--penn-text-muted);
+}
 .penn-onetrust-card__label {
   display: block;
-  margin-top: 0.3rem;
-  font-size: 0.7rem;
+  margin-top: 0.4rem;
+  font-size: 0.68rem;
   font-weight: 500;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--penn-text-muted);
 }
 
+/* --------------------------------------------------------------- notices */
+.penn-onetrust-notice {
+  font-family: var(--penn-font-sans);
+  font-size: 0.86rem;
+  line-height: 1.55;
+  background: var(--penn-surface-tint);
+  border: 1px solid var(--penn-surface-tint-2);
+  border-left: 4px solid var(--penn-light-blue);
+  border-radius: 8px;
+  padding: 0.85rem 1.1rem;
+  margin: 1rem 0 0;
+}
+.penn-onetrust-notice--error {
+  background: var(--penn-red-soft);
+  border-left-color: var(--penn-red);
+}
+.penn-onetrust-notice a {
+  color: var(--penn-red);
+}
+
 /* --------------------------------------------------------------- actions */
 .penn-onetrust-actions {
-  margin-top: 1.1rem;
+  margin-top: 1.25rem;
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+  align-items: center;
 }
 .penn-onetrust .button,
-.penn-onetrust-actions .button {
+.penn-onetrust-form .button,
+.penn-onetrust .button-small {
   font-family: var(--penn-font-sans);
-  border-radius: 4px;
+  border-radius: 6px;
+  transition: background 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
 }
+.penn-onetrust .button:focus-visible,
+.penn-onetrust-form .button:focus-visible {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(1, 31, 91, 0.4);
+}
+/* Primary — Penn Blue */
 .penn-onetrust .button-primary,
-.penn-onetrust .button--penn-primary {
+.penn-onetrust .penn-onetrust-button-primary {
   background: var(--penn-blue) !important;
   border-color: var(--penn-blue);
-  color: #fff;
+  color: #fff !important;
+  text-shadow: none;
 }
 .penn-onetrust .button-primary:hover,
 .penn-onetrust .button-primary:focus,
 .penn-onetrust .penn-onetrust-button-primary:hover,
 .penn-onetrust .penn-onetrust-button-primary:focus {
-  background: #04296f;
+  background: #04296f !important;
   border-color: #04296f;
   color: #fff;
 }
-.penn-onetrust-actions .button--penn-danger,
-.penn-onetrust .button--penn-danger {
-  background: var(--penn-red);
-  border-color: var(--penn-red);
-  color: #fff;
+/* Secondary — white with Penn Blue border */
+.penn-onetrust-actions .button:not(.penn-onetrust-button-primary):not(.penn-onetrust-button-danger):not(.button-primary) {
+  border-color: var(--penn-blue);
+  color: var(--penn-blue);
+  background: var(--penn-surface);
 }
-.penn-onetrust-actions .button--penn-danger:hover,
+.penn-onetrust-actions .button:not(.penn-onetrust-button-primary):not(.penn-onetrust-button-danger):not(.button-primary):hover {
+  background: var(--penn-blue-soft);
+  border-color: var(--penn-blue);
+  color: var(--penn-blue);
+}
+/* Danger — Penn Red */
+.penn-onetrust .penn-onetrust-button-danger,
+.penn-onetrust .button--penn-danger {
+  background: var(--penn-red) !important;
+  border-color: var(--penn-red);
+  color: #fff !important;
+  text-shadow: none;
+}
+.penn-onetrust .penn-onetrust-button-danger:hover,
+.penn-onetrust .penn-onetrust-button-danger:focus,
 .penn-onetrust .button--penn-danger:hover,
 .penn-onetrust .button--penn-danger:focus {
-  background: #7a0000;
+  background: #7a0000 !important;
   border-color: #7a0000;
   color: #fff;
 }
 
+/* ---------------------------------------------------------------- panels */
+.penn-onetrust-panel {
+  background: var(--penn-surface);
+  border: 1px solid var(--penn-border);
+  border-radius: var(--penn-radius);
+  box-shadow: var(--penn-shadow);
+  margin-top: 1.25rem;
+  overflow: hidden;
+}
+.penn-onetrust-panel > .penn-onetrust-meta {
+  padding: 0.65rem 1rem;
+  margin: 0;
+  background: var(--penn-surface-tint);
+  border-top: 1px solid var(--penn-surface-tint-2);
+}
+
 /* ----------------------------------------------------------------- table */
 .penn-onetrust-table {
-  margin-top: 1.5rem;
+  margin-top: 0;
   font-family: var(--penn-font-sans);
+  border: none;
+  box-shadow: none;
 }
 .penn-onetrust-table > thead th {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 500;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--penn-text-muted);
-  border-bottom: 2px solid var(--penn-gray-border);
-  background: #fff;
+  border-bottom: 2px solid var(--penn-surface-tint-2);
+  background: var(--penn-surface);
+  padding: 0.7rem 0.85rem;
+}
+.penn-onetrust-table > tbody td {
+  padding: 0.7rem 0.85rem;
+  vertical-align: top;
 }
 .penn-onetrust-table > tbody tr:hover {
-  background: var(--penn-gray-bg);
+  background: var(--penn-surface-tint);
 }
-.penn-onetrust-embed-label {
+.penn-onetrust-table strong {
   font-weight: 500;
-  color: #000;
+  color: var(--penn-text);
 }
 .penn-onetrust-url {
   font-family: var(--penn-font-mono);
@@ -247,13 +344,14 @@
 }
 .penn-onetrust-detail {
   font-size: 0.8rem;
-  color: #000;
-  margin-top: 0.25rem;
+  color: var(--penn-text);
+  margin-top: 0.3rem;
 }
 .penn-onetrust-suggestion {
   font-size: 0.78rem;
+  font-weight: 500;
   color: var(--penn-red);
-  margin-top: 0.2rem;
+  margin-top: 0.25rem;
 }
 .penn-onetrust-where-meta,
 .penn-onetrust-meta {
@@ -261,21 +359,30 @@
   font-size: 0.76rem;
   color: var(--penn-text-muted);
 }
-.penn-onetrust-meta--warn {
-  color: var(--penn-red);
-}
 .penn-onetrust-edit-link {
   font-size: 0.78rem;
+}
+.penn-onetrust-edit-link,
+.penn-onetrust-table a {
+  color: var(--penn-blue);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 .penn-onetrust-log-message {
   font-size: 0.78rem;
   word-break: break-word;
 }
+.penn-onetrust-preview {
+  margin-top: 0.35rem;
+}
 .penn-onetrust-preview summary {
   cursor: pointer;
   font-size: 0.78rem;
   color: var(--penn-blue);
-  margin-top: 0.25rem;
+  margin-top: 0;
+}
+.penn-onetrust-preview summary:hover {
+  text-decoration: underline;
 }
 .penn-onetrust-preview ul {
   margin: 0.4rem 0 0;
@@ -285,92 +392,6 @@
   font-family: var(--penn-font-mono);
   font-size: 0.72rem;
   word-break: break-all;
-}
-
-/* ----------------------------------------------------------------- chips */
-.penn-onetrust-chip {
-  display: inline-block;
-  font-family: var(--penn-font-sans);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 0.22rem 0.6rem;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.penn-onetrust-chip--fixable,
-.penn-onetrust-chip--fixed {
-  background: rgba(1, 31, 91, 0.08);
-  color: var(--penn-blue);
-}
-.penn-onetrust-chip--manual {
-  background: rgba(153, 0, 0, 0.08);
-  color: var(--penn-red);
-}
-.penn-onetrust-chip--compliant,
-.penn-onetrust-chip--rolled_back,
-.penn-onetrust-chip--scan,
-.penn-onetrust-chip--flagged {
-  background: var(--penn-gray-bg);
-  color: var(--penn-text-muted);
-}
-
-/* ----------------------------------------------------------------- empty */
-.penn-onetrust-empty {
-  font-family: var(--penn-font-sans);
-  font-size: 0.9rem;
-  color: var(--penn-text-muted);
-  background: var(--penn-gray-bg);
-  border: 1px dashed var(--penn-gray-border);
-  border-radius: 6px;
-  padding: 2rem 1.5rem;
-  margin-top: 1.5rem;
-  text-align: center;
-}
-
-/* ------------------------------------------------------------ form pages */
-.penn-onetrust-form-section {
-  border: 1px solid var(--penn-gray-border);
-  border-radius: 8px;
-  background: #fff;
-  margin-bottom: 1rem;
-}
-.penn-onetrust-form .details-title {
-  font-family: var(--penn-font-serif);
-  font-size: 1.15rem;
-}
-.penn-onetrust-snippet {
-  font-family: var(--penn-font-mono);
-  font-size: 0.78rem;
-  line-height: 1.6;
-  background: var(--penn-gray-bg);
-  border-left: 3px solid var(--penn-gold);
-  border-radius: 4px;
-  padding: 0.9rem 1rem;
-  overflow-x: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-/* severity buckets (visitor-impact triage) */
-.penn-onetrust-severity {
-  margin-top: 0.3rem;
-}
-.penn-onetrust-chip--severity-breaks_content {
-  background: rgba(153, 0, 0, 0.08);
-  color: #990000;
-}
-.penn-onetrust-chip--severity-may_break_workflow {
-  background: rgba(242, 193, 0, 0.18);
-  color: #6e5500;
-}
-.penn-onetrust-chip--severity-needs_review {
-  background: rgba(130, 175, 211, 0.2);
-  color: #011f5b;
-}
-.penn-onetrust-card--gold .penn-onetrust-card__value {
-  color: #6e5500;
 }
 
 /* findings table: fixed layout so long monospace URLs cannot starve the
@@ -395,4 +416,160 @@
 .penn-onetrust-where-meta {
   hyphens: none;
   overflow-wrap: break-word;
+}
+
+/* ----------------------------------------------------------------- chips */
+.penn-onetrust-chip {
+  display: inline-block;
+  font-family: var(--penn-font-sans);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.penn-onetrust-chip--fixable,
+.penn-onetrust-chip--fixed {
+  background: var(--penn-blue-soft);
+  color: var(--penn-blue);
+}
+.penn-onetrust-chip--manual,
+.penn-onetrust-chip--severity-breaks_content {
+  background: var(--penn-red-soft);
+  color: var(--penn-red);
+}
+.penn-onetrust-chip--compliant,
+.penn-onetrust-chip--rolled_back,
+.penn-onetrust-chip--scan,
+.penn-onetrust-chip--flagged {
+  background: var(--penn-surface-tint-2);
+  color: var(--penn-text-muted);
+}
+.penn-onetrust-chip--severity-may_break_workflow {
+  background: var(--penn-gold-soft);
+  color: var(--penn-gold-ink);
+}
+.penn-onetrust-chip--severity-needs_review {
+  background: var(--penn-light-blue-soft);
+  color: var(--penn-blue);
+}
+
+/* severity bucket spacing */
+.penn-onetrust-severity {
+  margin-top: 0.35rem;
+}
+
+/* ----------------------------------------------------------------- empty */
+.penn-onetrust-empty {
+  font-family: var(--penn-font-sans);
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--penn-text-muted);
+  background: var(--penn-surface);
+  border: 1px dashed var(--penn-border);
+  border-radius: var(--penn-radius);
+  padding: 2.5rem 1.5rem;
+  margin-top: 1.25rem;
+  text-align: center;
+}
+
+/* ------------------------------------------------------------ form pages */
+.penn-onetrust-form {
+  margin-top: 0.25rem;
+}
+.penn-onetrust-form-section {
+  border: 1px solid var(--penn-border);
+  border-radius: var(--penn-radius);
+  background: var(--penn-surface);
+  margin-bottom: 1rem;
+  box-shadow: var(--penn-shadow);
+}
+.penn-onetrust-form-section > summary {
+  font-family: var(--penn-font-serif);
+  font-size: 1.25rem;
+  font-weight: 500;
+  color: var(--penn-blue);
+  cursor: pointer;
+  padding: 0.95rem 1.25rem;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.penn-onetrust-form-section > summary::-webkit-details-marker {
+  display: none;
+}
+.penn-onetrust-form-section > summary::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--penn-light-blue);
+  transition: transform 0.15s ease;
+}
+.penn-onetrust-form-section[open] > summary::before {
+  transform: rotate(180deg);
+}
+.penn-onetrust-form-section[open] > summary {
+  border-bottom: 1px solid var(--penn-surface-tint-2);
+}
+.penn-onetrust-form-section > .form-table {
+  margin: 0;
+  padding: 0 1.25rem 0.5rem;
+}
+.penn-onetrust-form-section .form-table th {
+  color: var(--penn-text);
+  font-family: var(--penn-font-sans);
+  padding-top: 1.25rem;
+}
+.penn-onetrust-form-section .form-table .description {
+  color: var(--penn-text-muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+.penn-onetrust-form-section .form-table .description code {
+  background: var(--penn-surface-tint-2);
+  border-radius: 4px;
+  padding: 0.05rem 0.35rem;
+}
+.penn-onetrust-form .submit {
+  margin-top: 1.25rem;
+}
+.penn-onetrust-snippet {
+  font-family: var(--penn-font-mono);
+  font-size: 0.78rem;
+  line-height: 1.65;
+  background: var(--penn-blue);
+  color: #e8eef7;
+  border-radius: 8px;
+  padding: 1rem 1.15rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-width: 46rem;
+}
+
+/* ------------------------------------------------------------------- log */
+.penn-onetrust-log-title {
+  font-family: var(--penn-font-serif);
+  font-size: 1.45rem;
+  font-weight: 500;
+  color: var(--penn-text);
+  margin: 2.25rem 0 0;
+}
+
+/* ------------------------------------------------------------ responsive */
+@media (max-width: 782px) {
+  .penn-onetrust-hero {
+    padding: 1.5rem 1.25rem 1.35rem;
+  }
+  .penn-onetrust-hero__title {
+    font-size: 1.7rem;
+  }
+  .penn-onetrust-form-section > .form-table {
+    padding: 0 1rem 0.5rem;
+  }
 }
