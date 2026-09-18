@@ -63,7 +63,7 @@ Requires WordPress 6.2+ and PHP 8.0+.
 3. Click **Verify head order now** and address any warning (see below).
 4. Open **Tools → OneTrust audit** and run the first scan.
 
-Both admin screens require the `manage_options` capability.
+Both admin screens require the `manage_options` capability. On multisite the plugin can be network-activated; each site gets its own settings, audit and action log.
 
 ## Your first audit
 
@@ -77,6 +77,8 @@ Both admin screens require the `manage_options` capability.
 1. Review the preview, then set **Mode** to *Auto-fix* on the settings page. If you want visitor-facing placeholders, enable **Blocked-content placeholders** and confirm the category ID (usually `C0004`).
 2. On the audit page, click **Apply fixes** and confirm.
 3. Every change is written to the **action log** at the bottom of the audit page, and each entry can be **rolled back** individually. If someone edited the post after the fix, the rollback refuses rather than overwrite their work — restore from the post's revision history instead.
+
+The plugin writes content with WordPress's own post API, so each fix and rollback also creates a normal post revision. Because the write is the plugin's own generated markup and not user input, it is saved without KSES filtering — otherwise, for administrators without the `unfiltered_html` capability (the default on multisite), WordPress would strip the `<iframe>` tags out of the very embeds being fixed.
 
 ## The "Manage Cookies" link
 
@@ -99,7 +101,7 @@ OneTrust's auto-blocking only works if `OtAutoBlock.js` is the **first script** 
 
 So the plugin ships two safeguards:
 
-1. **Verify head order** (settings page) — fetches your home page over HTTP and reports the first `<script>` it actually finds in the `<head>`, so you are checking real output rather than assuming.
+1. **Verify head order** (settings page) — fetches your home page over HTTP and reports the first `<script>` it actually finds in the `<head>`, so you are checking real output rather than assuming. The result also appears in the status strip at the top of **Tools → OneTrust audit**, as it does on the Drupal report.
 2. **Manual injection mode** — switch injection to *Manual* and paste the provided snippet (your ID already filled in) at the very top of your theme's `header.php`, above everything else. That is the hard guarantee. Use a child theme so a parent-theme update cannot revert it.
 
 ## Testing against OneTrust's test script

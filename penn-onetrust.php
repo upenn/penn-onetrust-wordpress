@@ -3,7 +3,7 @@
  * Plugin Name:       Penn OneTrust Implementation & Remediation
  * Plugin URI:        https://github.com/upenn/penn-onetrust-wordpress
  * Description:       Injects the OneTrust cookie consent scripts at the top of the head, audits content for embeds affected by OneTrust auto-blocking, auto-remediates where safe (Vimeo DNT, YouTube nocookie), optionally wraps blocked iframes in consent placeholders, and logs every action with rollback. Companion to the Drupal module of the same name.
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            University of Pennsylvania
@@ -34,6 +34,12 @@ defined('ABSPATH') || exit;
  * in the settings field loads OneTrust's test script instead of production.
  */
 const DEFAULT_DOMAIN_SCRIPT = '019efefd-a67f-723b-a8f3-c265c8af6b83';
+
+/**
+ * Bump when the log table schema changes; install_site() re-runs dbDelta on
+ * any site whose stored version differs.
+ */
+const DB_VERSION = '1';
 
 require_once __DIR__ . '/includes/embed/Finding.php';
 require_once __DIR__ . '/includes/embed/RemediationResult.php';
@@ -115,10 +121,12 @@ function log_table(): string {
 
 /**
  * Logs one remediation action with rollback data.
+ *
+ * @return int The log entry ID, or 0 when the insert failed.
  */
 function log_action(string $action, array $entry): int {
 	global $wpdb;
-	return (int) $wpdb->insert(log_table(), [
+	$inserted = $wpdb->insert(log_table(), [
 		'created'  => time(),
 		'user_id'  => get_current_user_id(),
 		'action'   => $action,
@@ -129,9 +137,18 @@ function log_action(string $action, array $entry): int {
 		'new_content'      => wp_json_encode($entry['new_content'] ?? NULL),
 		'message'  => mb_substr((string) ($entry['message'] ?? ''), 0, 1000),
 	]);
+	return $inserted ? (int) $wpdb->insert_id : 0;
 }
 
-register_activation_hook(__FILE__, function (): void {
+/**
+ * Creates the log table and schedules the purge for the current site.
+ *
+ * Idempotent: dbDelta only alters what differs, and the cron event is only
+ * scheduled when absent. Runs from the activation hook and from admin_init
+ * (see below) so every site ends up with a table, including subsites created
+ * after a network activation and installs updated by replacing the files.
+ */
+function install_site(): void {
 	global $wpdb;
 	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 	dbDelta('CREATE TABLE ' . log_table() . " (
@@ -154,10 +171,47 @@ register_activation_hook(__FILE__, function (): void {
 	if (!wp_next_scheduled('penn_onetrust_purge')) {
 		wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'penn_onetrust_purge');
 	}
+	update_option('penn_onetrust_db_version', DB_VERSION, FALSE);
+}
+
+/**
+ * Runs a callback once per site on a network-wide (de)activation, or once on
+ * the current site otherwise.
+ */
+function for_each_site(bool $network_wide, callable $callback): void {
+	if ($network_wide && is_multisite()) {
+		foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $blog_id) {
+			switch_to_blog((int) $blog_id);
+			$callback();
+			restore_current_blog();
+		}
+		return;
+	}
+	$callback();
+}
+
+register_activation_hook(__FILE__, function ($network_wide = FALSE): void {
+	for_each_site((bool) $network_wide, __NAMESPACE__ . '\install_site');
 });
 
-register_deactivation_hook(__FILE__, function (): void {
-	wp_clear_scheduled_hook('penn_onetrust_purge');
+register_deactivation_hook(__FILE__, function ($network_wide = FALSE): void {
+	for_each_site((bool) $network_wide, static function (): void {
+		wp_clear_scheduled_hook('penn_onetrust_purge');
+	});
+});
+
+/**
+ * Self-heals the install on the current site.
+ *
+ * A network activation runs the activation hook on the main site only, and
+ * replacing the plugin files never runs it at all. Without a table, every
+ * fix would still be applied but silently go unlogged and be impossible to
+ * roll back, so the table is (re)created the first time an admin screen loads.
+ */
+add_action('admin_init', function (): void {
+	if (get_option('penn_onetrust_db_version') !== DB_VERSION) {
+		install_site();
+	}
 });
 
 /**
@@ -199,7 +253,12 @@ add_action('wp_head', function (): void {
  *
  * Idempotent and cheap; a safety net until (and after) the bulk fixer runs.
  */
-add_filter('the_content', function (string $content): string {
+add_filter('the_content', function ($content) {
+	// Some plugins pass NULL or non-strings through the_content; a typed
+	// parameter here would turn that into a fatal error on the front end.
+	if (!is_string($content) || $content === '') {
+		return $content;
+	}
 	$options = options();
 	if ($options['mode'] !== 'auto_fix' || !$options['render_filter'] || is_feed()) {
 		return $content;
@@ -255,7 +314,8 @@ add_action('wp_enqueue_scripts', function (): void {
  */
 add_shortcode('penn_onetrust_cookie_settings', function ($atts): string {
 	$options = options();
-	$label = $atts['label'] ?? $options['cookie_button_label'];
+	$atts = shortcode_atts(['label' => $options['cookie_button_label']], $atts, 'penn_onetrust_cookie_settings');
+	$label = trim((string) $atts['label']) !== '' ? $atts['label'] : 'Manage Cookies';
 	return '<button type="button" class="ot-sdk-show-settings penn-onetrust-cookie-button">' . esc_html($label) . '</button>';
 });
 

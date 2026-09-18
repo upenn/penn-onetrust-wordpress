@@ -4,7 +4,7 @@ Tags: cookies, gdpr, privacy, onetrust, consent
 Requires at least: 6.2
 Requires PHP: 8.0
 Tested up to: 6.7
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -74,6 +74,18 @@ Append `-test` to the property ID (e.g. `019efefd-…-test`). OneTrust then serv
 `includes/embed/ProviderCatalog.php` is plain data. The engine in `includes/embed/` is vendored verbatim from the Drupal module (https://github.com/upenn/penn-onetrust-drupal) — make changes there first, then port them here so the two platforms cannot drift.
 
 == Changelog ==
+
+= 1.1.1 =
+* Fixed: "Roll back" never worked — the button passed the log ID in the URL but the handler read it from the POST body, so every rollback reported "the post no longer exists". Scan, preview, apply and roll back are now submitted as POST forms.
+* Fixed: "Preview fixes" always ran a plain scan for the same reason, and the "Scanned N posts" notice never appeared.
+* Fixed: applying fixes and rolling back passed unslashed content to `wp_update_post()`, which strips backslashes (block JSON, shortcode attributes). Content is now slashed as WordPress expects.
+* Fixed: for users without `unfiltered_html` (every non-super-admin on multisite) KSES would strip the `<iframe>` tags out of remediated content instead of fixing them. KSES is lifted for the plugin's own write only, and the log now records what WordPress actually stored so rollback's "edited since" check compares like with like.
+* Fixed: network activation on multisite only created the log table on the main site, so fixes on subsites went unlogged and could not be rolled back. The table is now created per site, and self-heals on the next admin request if missing. Uninstall cleans every site.
+* Fixed: a non-string value passed through `the_content` by another plugin caused a fatal error in auto-fix mode.
+* Fixed: the log writer returned the row count instead of the log entry ID.
+* Removed the undocumented `force` override that let "Apply fixes" bypass report-only mode.
+* "Verify head order" now distinguishes "another script loads first" from "OtAutoBlock.js is missing", requests an uncached copy of the home page, and its result is shown in the audit page's status strip like the Drupal module's report.
+* Apply now stops between chunks if the mode is switched back to report-only mid-run, and reports posts it could not update.
 
 = 1.1.0 =
 * Added optional blocked-content placeholders: manual iframe findings in the *Breaks embedded content* and *May break a form or transaction* buckets can be wrapped in a OneTrust-gated placeholder, with the iframe `src` moved to `data-src` and restored on consent. Off by default; configurable category ID, heading, message and button label. UserWay widgets and *Needs review* findings are skipped.

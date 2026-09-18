@@ -117,11 +117,44 @@ function candidate_post_ids(): array {
 		$params[] = $pattern;
 	}
 	$sql = 'SELECT ID FROM ' . $wpdb->posts . '
-		WHERE post_type IN (' . $placeholders_types . ')
-		AND post_status NOT IN ("trash","auto-draft")
-		AND (' . implode(' OR ', $where) . ')
+		WHERE post_type IN (' . $placeholders_types . ")
+		AND post_status NOT IN ('trash','auto-draft')
+		AND (" . implode(' OR ', $where) . ')
 		ORDER BY ID ASC';
 	return array_map('intval', $wpdb->get_col($wpdb->prepare($sql, $params)));
+}
+
+/**
+ * Writes remediated (or restored) content to a post and returns what was
+ * actually stored.
+ *
+ * wp_update_post() expects slashed input and runs the content_save_pre
+ * filters, and both bite here. Unslashed input loses every backslash (block
+ * JSON, shortcode attributes). For users without unfiltered_html — every
+ * non-super-admin on multisite — KSES strips <iframe> tags outright, which
+ * would delete the very embeds being fixed. KSES is lifted for this one write
+ * only: the markup comes from the engine, not from the request. The post is
+ * then read back so the log records what WordPress really stored (other
+ * save filters may still normalise the markup), which is what a later
+ * rollback must compare against.
+ *
+ * @return string|\WP_Error
+ *   The saved post_content, or the error.
+ */
+function update_post_content(int $post_id, string $content) {
+	$kses = has_filter('content_save_pre', 'wp_filter_post_kses') !== FALSE;
+	if ($kses) {
+		kses_remove_filters();
+	}
+	$updated = wp_update_post(['ID' => $post_id, 'post_content' => wp_slash($content)], TRUE);
+	if ($kses) {
+		kses_init_filters();
+	}
+	if (is_wp_error($updated)) {
+		return $updated;
+	}
+	$saved = get_post($post_id);
+	return $saved ? (string) $saved->post_content : $content;
 }
 
 /**
@@ -183,25 +216,31 @@ function run_scan(bool $preview): array {
 /**
  * Applies all safe fixes to candidate posts.
  *
- * @return array{posts: int, changes: int}
+ * @return array{posts: int, changes: int, errors: int}
  */
 function apply_fixes(): array {
 	$engine = engine();
 	$posts = 0;
 	$changes = 0;
+	$errors = 0;
 
 	foreach (array_chunk(candidate_post_ids(), 50) as $chunk) {
+		// Re-check on every chunk, like the Drupal batch: if someone switches
+		// back to report-only mid-run, stop making changes. The option is
+		// evicted from the request cache first so the read hits the database.
+		wp_cache_delete('penn_onetrust', 'options');
+		if (options()['mode'] !== 'auto_fix') {
+			break;
+		}
 		foreach (get_posts(['include' => $chunk, 'post_type' => 'any', 'post_status' => 'any', 'numberposts' => -1, 'suppress_filters' => TRUE]) as $post) {
 			$original = (string) $post->post_content;
 			$result = $engine->remediateHtml($original, handler_options());
 			if (!$result->hasChanges()) {
 				continue;
 			}
-			$updated = wp_update_post([
-				'ID' => $post->ID,
-				'post_content' => $result->getHtml(),
-			], TRUE);
-			if (is_wp_error($updated)) {
+			$saved = update_post_content($post->ID, $result->getHtml());
+			if (is_wp_error($saved)) {
+				$errors++;
 				continue;
 			}
 			$posts++;
@@ -211,12 +250,70 @@ function apply_fixes(): array {
 				'post_type' => $post->post_type,
 				'embed_type' => implode(', ', array_unique(array_column($result->getChanges(), 'embed_type'))),
 				'original_content' => $original,
-				'new_content' => $result->getHtml(),
+				'new_content' => $saved,
 				'message' => implode("\n", array_map(static fn($c) => $c['embed_type'] . ': ' . $c['from'] . ' → ' . $c['to'], $result->getChanges())),
 			]);
 		}
 	}
-	return ['posts' => $posts, 'changes' => $changes];
+	return ['posts' => $posts, 'changes' => $changes, 'errors' => $errors];
+}
+
+/**
+ * Analyses head script order in a rendered page.
+ *
+ * Mirrors HeadOrderVerifier::inspectHtml() in the Drupal module so both
+ * platforms distinguish "another script comes first" from "OneTrust is not
+ * there at all".
+ *
+ * @return array{ok: bool, autoblock_present: bool, first_script: string, note: string}
+ */
+function inspect_head(string $html): array {
+	$verdict = ['ok' => FALSE, 'autoblock_present' => FALSE, 'first_script' => '', 'note' => ''];
+	if (!preg_match('/<head\b/i', $html, $start, PREG_OFFSET_CAPTURE) || ($end = stripos($html, '</head>', $start[0][1])) === FALSE) {
+		$verdict['note'] = 'No <head> element was found in the home page response.';
+		return $verdict;
+	}
+	$head = substr($html, $start[0][1], $end - $start[0][1]);
+	$verdict['autoblock_present'] = stripos($head, 'OtAutoBlock.js') !== FALSE;
+
+	if (!preg_match('/<script\b[^>]*>/i', $head, $tag)) {
+		$verdict['ok'] = $verdict['autoblock_present'];
+		if (!$verdict['ok']) {
+			$verdict['note'] = 'No scripts were found in the head; the OneTrust snippet is missing.';
+		}
+		return $verdict;
+	}
+
+	$verdict['first_script'] = $tag[0];
+	$verdict['ok'] = stripos($tag[0], 'OtAutoBlock.js') !== FALSE;
+	if (!$verdict['ok']) {
+		$verdict['note'] = $verdict['autoblock_present']
+			? 'Another script loads before OtAutoBlock.js, so OneTrust cannot guarantee cookies are blocked before it runs.'
+			: 'OtAutoBlock.js is not in the head at all. Check the domain script ID, or paste the snippet into header.php if you use manual injection.';
+	}
+	return $verdict;
+}
+
+/**
+ * Renders one admin action as a self-contained POST form.
+ *
+ * Every action here changes state (runs a scan, rewrites content, restores
+ * content), so it is submitted with POST plus a nonce rather than followed as
+ * a link, and the handlers read their parameters from $_POST.
+ */
+function action_form(string $action, string $label, array $hidden = [], string $class = 'button', string $confirm = ''): void {
+	echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="penn-onetrust-action-form">';
+	echo '<input type="hidden" name="action" value="penn_onetrust_' . esc_attr($action) . '">';
+	wp_nonce_field('penn_onetrust_' . $action);
+	foreach ($hidden as $name => $value) {
+		echo '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr((string) $value) . '">';
+	}
+	printf(
+		'<button type="submit" class="%s"%s>%s</button></form>',
+		esc_attr($class),
+		$confirm !== '' ? ' onclick="return confirm(' . esc_attr(wp_json_encode($confirm)) . ')"' : '',
+		esc_html($label)
+	);
 }
 
 // ---------------------------------------------------------------------------
@@ -274,17 +371,17 @@ function handle_scan(): void {
 		'posts' => $outcome['posts'],
 		'fixable' => $outcome['totals']['fixable'] ?? 0,
 		'manual' => $outcome['totals']['manual'] ?? 0,
+		'compliant' => $outcome['totals']['compliant'] ?? 0,
 	], admin_url('tools.php?page=penn-onetrust-audit')));
 	exit;
 }
 
 /**
- * Applies fixes (auto-fix mode or explicit override).
+ * Applies fixes. Auto-fix mode is required, as on Drupal; there is no override.
  */
 function handle_apply(): void {
 	guard('apply');
-	$options = options();
-	if ($options['mode'] !== 'auto_fix' && empty($_POST['force'])) {
+	if (options()['mode'] !== 'auto_fix') {
 		wp_safe_redirect(add_query_arg('error', 'mode', admin_url('tools.php?page=penn-onetrust-audit')));
 		exit;
 	}
@@ -292,6 +389,7 @@ function handle_apply(): void {
 	wp_safe_redirect(add_query_arg([
 		'applied_posts' => $outcome['posts'],
 		'applied_changes' => $outcome['changes'],
+		'applied_errors' => $outcome['errors'],
 	], admin_url('tools.php?page=penn-onetrust-audit')));
 	exit;
 }
@@ -307,26 +405,32 @@ function handle_rollback(): void {
 	$post = $row ? get_post((int) $row['post_id']) : NULL;
 	$reason = NULL;
 
-	if ($row === NULL || $post === NULL) {
+	if ($row === NULL) {
+		$reason = 'log entry #' . $id . ' does not exist or is not a fix';
+	}
+	elseif ($post === NULL) {
 		$reason = 'the post no longer exists';
 	}
 	else {
 		$original = json_decode((string) $row['original_content'], TRUE);
 		$new = json_decode((string) $row['new_content'], TRUE);
+		$saved = NULL;
 		if (!is_string($original)) {
 			$reason = 'this entry has no stored original';
 		}
 		elseif ((string) $post->post_content !== $new) {
 			$reason = 'the content was edited after the fix; restore it from the post revision history instead';
 		}
+		elseif (is_wp_error($saved = update_post_content($post->ID, $original))) {
+			$reason = 'WordPress refused the update: ' . $saved->get_error_message();
+		}
 		else {
-			wp_update_post(['ID' => $post->ID, 'post_content' => $original], TRUE);
 			log_action('rolled_back', [
 				'post_id' => $post->ID,
 				'post_type' => $post->post_type,
 				'embed_type' => $row['embed_type'],
 				'original_content' => $new,
-				'new_content' => $original,
+				'new_content' => $saved,
 				'message' => 'Rolled back log entry #' . $id . ': ' . $row['message'],
 			]);
 		}
@@ -341,6 +445,7 @@ function handle_rollback(): void {
 function handle_export(): void {
 	guard('export');
 	$results = get_option('penn_onetrust_last_scan', []);
+	nocache_headers();
 	header('Content-Type: text/csv; charset=utf-8');
 	header('Content-Disposition: attachment; filename="penn-onetrust-embed-audit.csv"');
 	$out = fopen('php://output', 'w');
@@ -358,22 +463,21 @@ function handle_export(): void {
  */
 function handle_verify(): void {
 	guard('verify');
-	$response = wp_remote_get(home_url('/'), ['timeout' => 15]);
-	$verdict = ['ok' => FALSE, 'first_script' => '', 'time' => time()];
+	// Ask for a fresh, uncached copy; the check is about the live output.
+	$response = wp_remote_get(add_query_arg('penn_onetrust_verify', time(), home_url('/')), [
+		'timeout' => 15,
+		'headers' => ['Cache-Control' => 'no-cache', 'Pragma' => 'no-cache'],
+	]);
 	if (is_wp_error($response)) {
-		$verdict['note'] = 'Could not fetch the home page: ' . $response->get_error_message();
+		$verdict = ['ok' => FALSE, 'autoblock_present' => FALSE, 'first_script' => '', 'note' => 'Could not fetch the home page: ' . $response->get_error_message()];
+	}
+	elseif ((int) wp_remote_retrieve_response_code($response) >= 400) {
+		$verdict = ['ok' => FALSE, 'autoblock_present' => FALSE, 'first_script' => '', 'note' => 'The home page responded with HTTP ' . wp_remote_retrieve_response_code($response) . '.'];
 	}
 	else {
-		$html = (string) wp_remote_retrieve_body($response);
-		$head = preg_match('/<head\b.*<\/head>/is', $html, $m) ? $m[0] : '';
-		if ($head !== '' && preg_match('/<script\b[^>]*>/i', $head, $tag)) {
-			$verdict['first_script'] = $tag[0];
-			$verdict['ok'] = stripos($tag[0], 'OtAutoBlock.js') !== FALSE;
-		}
-		else {
-			$verdict['note'] = 'No scripts found in the head; the OneTrust snippet may be missing.';
-		}
+		$verdict = inspect_head((string) wp_remote_retrieve_body($response));
 	}
+	$verdict['time'] = time();
 	update_option('penn_onetrust_head_check', $verdict, FALSE);
 	wp_safe_redirect(add_query_arg('verified', '1', admin_url('options-general.php?page=penn-onetrust')));
 	exit;
@@ -413,17 +517,25 @@ function render_audit_page(): void {
 	$options = options();
 	$results = get_option('penn_onetrust_last_scan', []);
 	$totals = $results['totals'] ?? ['fixable' => 0, 'manual' => 0, 'compliant' => 0];
+	$head = get_option('penn_onetrust_head_check', []);
+	$settings_url = admin_url('options-general.php?page=penn-onetrust');
 	$statuses = [
 		['label' => 'Mode', 'value' => $options['mode'] === 'auto_fix' ? 'Auto-fix' : 'Report only', 'state' => 'ok'],
 		['label' => 'Script injection', 'value' => $options['script_injection'] === 'manual' ? 'Manual (theme header.php)' : 'By this plugin', 'state' => 'ok'],
 		['label' => 'Domain script ID', 'value' => $options['domain_script'] !== '' ? $options['domain_script'] : 'Not set', 'state' => $options['domain_script'] !== '' ? 'ok' : 'error'],
 	];
+	if (empty($head)) {
+		$statuses[] = ['label' => 'Script order', 'value' => 'Not checked yet', 'state' => 'warn'];
+	}
+	elseif (!empty($head['ok'])) {
+		$statuses[] = ['label' => 'Script order', 'value' => 'Verified first in head (' . get_date_from_gmt(gmdate('Y-m-d H:i:s', (int) $head['time']), 'Y-m-d H:i') . ')', 'state' => 'ok'];
+	}
+	else {
+		$statuses[] = ['label' => 'Script order', 'value' => 'Problem detected — see notice below', 'state' => 'error'];
+	}
 
 	render_header('OneTrust embed audit', 'Finds embeds affected by OneTrust auto-blocking. Safe fixes are applied only when you allow them, and every change is logged and reversible.', $statuses);
 
-	$scan_url = wp_nonce_url(admin_url('admin-post.php?action=penn_onetrust_scan&kind=scan'), 'penn_onetrust_scan');
-	$preview_url = wp_nonce_url(admin_url('admin-post.php?action=penn_onetrust_scan&kind=preview'), 'penn_onetrust_scan');
-	$apply_url = wp_nonce_url(admin_url('admin-post.php?action=penn_onetrust_apply'), 'penn_onetrust_apply');
 	$export_url = wp_nonce_url(admin_url('admin-post.php?action=penn_onetrust_export'), 'penn_onetrust_export');
 
 	echo '<div class="penn-onetrust-cards">';
@@ -438,14 +550,30 @@ function render_audit_page(): void {
 	echo '</div>';
 
 	// Notices.
-	if (!empty($_GET['scanned']) || !empty($_GET['previewed'])) {
-		printf('<div class="notice notice-success is-dismissible"><p>%s</p></div>', esc_html(sprintf('Scanned %d post(s): %d auto-fixable, %d need attention.', (int) ($_GET['posts'] ?? 0), (int) ($_GET['fixable'] ?? 0), (int) ($_GET['manual'] ?? 0))));
+	if (in_array($_GET['kind'] ?? '', ['scanned', 'previewed'], TRUE)) {
+		printf('<div class="notice notice-success is-dismissible"><p>%s</p></div>', esc_html(sprintf(
+			'%s %d post(s): %d auto-fixable, %d need attention, %d already compliant.',
+			$_GET['kind'] === 'previewed' ? 'Previewed fixes across' : 'Scanned',
+			(int) ($_GET['posts'] ?? 0),
+			(int) ($_GET['fixable'] ?? 0),
+			(int) ($_GET['manual'] ?? 0),
+			(int) ($_GET['compliant'] ?? 0)
+		)));
 	}
 	if (isset($_GET['applied_posts'])) {
 		printf('<div class="notice notice-success is-dismissible"><p>%s</p></div>', esc_html(sprintf('Applied fixes to %d post(s), %d embed change(s). Every change is in the log below.', (int) $_GET['applied_posts'], (int) ($_GET['applied_changes'] ?? 0))));
+		if (!empty($_GET['applied_errors'])) {
+			printf('<div class="notice notice-warning"><p>%s</p></div>', esc_html(sprintf('%d post(s) could not be updated and were left unchanged.', (int) $_GET['applied_errors'])));
+		}
 	}
 	if (($_GET['error'] ?? '') === 'mode') {
 		echo '<div class="notice notice-error"><p>Fixes were not applied: the plugin is in report-only mode. Switch modes on the settings page first.</p></div>';
+	}
+	if ($options['domain_script'] === '') {
+		printf('<div class="penn-onetrust-notice penn-onetrust-notice--error">No OneTrust domain script ID is configured, so the consent scripts are not being injected. Add it in <a href="%s">Penn OneTrust settings</a>.</div>', esc_url($settings_url));
+	}
+	if (!empty($head) && empty($head['ok'])) {
+		printf('<div class="penn-onetrust-notice penn-onetrust-notice--error">%s Fix: switch to manual injection in <a href="%s">settings</a> and place the snippet before all scripts in header.php, or remove hard-coded theme scripts.</div>', esc_html($head['note'] ?? 'OneTrust auto-blocking is not the first script in the page head.'), esc_url($settings_url));
 	}
 	if (!empty($_GET['rolled_back'])) {
 		echo '<div class="notice notice-success is-dismissible"><p>Change rolled back. The restore itself is also logged.</p></div>';
@@ -458,11 +586,11 @@ function render_audit_page(): void {
 	}
 
 	echo '<div class="penn-onetrust-actions">';
-	printf('<a class="button button-primary penn-onetrust-button-primary" href="%s">%s</a>', esc_url($scan_url), esc_html(empty($results) ? 'Run first scan' : 'Re-run scan'));
-	printf('<a class="button" href="%s">Preview fixes</a>', esc_url($preview_url));
+	action_form('scan', empty($results) ? 'Run first scan' : 'Re-run scan', ['kind' => 'scan'], 'button button-primary penn-onetrust-button-primary');
+	action_form('scan', 'Preview fixes', ['kind' => 'preview']);
 	printf('<a class="button" href="%s">Export CSV</a>', esc_url($export_url));
 	if ($options['mode'] === 'auto_fix') {
-		printf('<a class="button penn-onetrust-button-danger" href="%s" onclick="return confirm(\'Apply automatic fixes to all matching posts? Every change is logged and reversible.\')">Apply fixes</a>', esc_url($apply_url));
+		action_form('apply', 'Apply fixes', [], 'button penn-onetrust-button-danger', 'Apply automatic fixes to all matching posts? Every change is logged and reversible.');
 	}
 	echo '</div>';
 
@@ -537,8 +665,9 @@ function render_log_table(): void {
 		printf('<td>%s #%d</td>', esc_html($entry['post_type']), (int) $entry['post_id']);
 		printf('<td><span class="penn-onetrust-log-message">%s</span></td>', nl2br(esc_html($entry['message'])));
 		if ($entry['action'] === 'fixed') {
-			$url = wp_nonce_url(admin_url('admin-post.php?action=penn_onetrust_rollback&log_id=' . (int) $entry['id']), 'penn_onetrust_rollback');
-			printf('<td><a class="button button-small penn-onetrust-button-danger" href="%s" onclick="return confirm(\'Restore this content to its previous value?\')">Roll back</a></td>', esc_url($url));
+			echo '<td>';
+			action_form('rollback', 'Roll back', ['log_id' => (int) $entry['id']], 'button button-small penn-onetrust-button-danger', 'Restore this content to its previous value?');
+			echo '</td>';
 		}
 		else {
 			echo '<td></td>';
@@ -567,7 +696,11 @@ function render_settings_page(): void {
 			echo '<div class="notice notice-success"><p>Verified: OtAutoBlock.js is the first script in the head of your home page.</p></div>';
 		}
 		else {
-			printf('<div class="notice notice-error"><p>%s</p></div>', esc_html(($verify['note'] ?? 'Another script loads before OtAutoBlock.js.') . ($verify['first_script'] ?? '') . ' — switch to manual mode and paste the snippet before all scripts in header.php, or remove hard-coded theme scripts.'));
+			printf(
+				'<div class="notice notice-error"><p>%s%s Switch to manual mode and paste the snippet before all scripts in header.php, or remove hard-coded theme scripts.</p></div>',
+				esc_html($verify['note'] ?? 'Another script loads before OtAutoBlock.js.'),
+				!empty($verify['first_script']) ? ' First script found: <code>' . esc_html($verify['first_script']) . '</code>.' : ''
+			);
 		}
 	}
 	if ($options['domain_script'] === '') {

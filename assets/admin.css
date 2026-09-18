@@ -237,6 +237,11 @@
   flex-wrap: wrap;
   align-items: center;
 }
+/* Each state-changing action is its own POST form; keep them on one row. */
+.penn-onetrust-action-form {
+  display: inline-block;
+  margin: 0;
+}
 .penn-onetrust .button,
 .penn-onetrust-form .button,
 .penn-onetrust .button-small {
