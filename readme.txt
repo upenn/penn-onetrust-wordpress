@@ -12,7 +12,7 @@ Injects the OneTrust cookie consent scripts, audits content for embeds affected 
 
 == Description ==
 
-Companion plugin to the University of Pennsylvania's OneTrust Implementation & Remediation Drupal module, sharing the same embed engine so a site behaves identically on either platform.
+Companion plugin to the University of Pennsylvania's OneTrust Implementation & Remediation Drupal module, sharing the same embed engine so a site behaves identically on either platform. Penn sites on Drupal 10/11 should use the module instead: https://github.com/upenn/penn-onetrust-drupal
 
 When OneTrust auto-blocking is switched on, embeds already in your content break or keep setting cookies: OneTrust can only block what loads after it, and some providers need a privacy-friendly URL to behave. This plugin puts the OneTrust scripts as early in the head as WordPress allows, then finds and fixes the embeds that auto-blocking breaks — leaving anything that needs a human decision to a human.
 
@@ -71,7 +71,7 @@ Append `-test` to the property ID (e.g. `019efefd-…-test`). OneTrust then serv
 
 = Where can I add another embed provider? =
 
-`includes/embed/ProviderCatalog.php` is plain data. The engine in `includes/embed/` is vendored verbatim from the Drupal module — make changes there first, then port them here.
+`includes/embed/ProviderCatalog.php` is plain data. The engine in `includes/embed/` is vendored verbatim from the Drupal module (https://github.com/upenn/penn-onetrust-drupal) — make changes there first, then port them here so the two platforms cannot drift.
 
 == Changelog ==
 

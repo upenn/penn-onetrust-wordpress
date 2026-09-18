@@ -108,6 +108,30 @@ Append `-test` to the property ID (e.g. `019efefd-…-test`) and OneTrust serves
 
 ---
 
+## Drupal companion module
+
+**→ [upenn/penn-onetrust-drupal](https://github.com/upenn/penn-onetrust-drupal)**
+
+Penn sites on Drupal 10/11 use the companion module instead of this plugin. The two are deliberately kept at feature parity: the same embed engine (shared verbatim — see [For developers](#for-developers)), the same severity buckets, the same report-only-first model, the same optional consent placeholders, the same action log with rollback, and the same university "Manage Cookies" requirement.
+
+Where the platforms differ:
+
+| | WordPress (this plugin) | [Drupal module](https://github.com/upenn/penn-onetrust-drupal) |
+|---|---|---|
+| Audit | Tools → OneTrust audit | Reports → OneTrust embed audit |
+| Settings | Settings → Penn OneTrust | Configuration → System → Penn OneTrust |
+| Scanned content | `post_content` of posts, pages, public CPTs | nodes, custom blocks, media (incl. *Remote video*) |
+| Scan scope | SQL prefilter on `post_content` | every entity with a scannable field — no prefilter |
+| Bulk runs | one-click apply | Batch API with a progress bar, plus Drush commands |
+| Undo | action log rollback + post revisions | action log rollback + a new labelled revision |
+| "Manage Cookies" | footer toggle or `[penn_onetrust_cookie_settings]` | footer toggle or the *Manage Cookies (OneTrust)* block |
+| Script ordering | can't beat scripts above `wp_head()` in `header.php` | can't beat scripts hard-coded in `html.html.twig` |
+| Access control | `manage_options` | three granular permissions |
+
+If you maintain both, note that **changes to the shared engine belong in the Drupal module first** and are then ported here.
+
+---
+
 ## Limitations (known and deliberate)
 
 - **Only Vimeo and YouTube are ever auto-rewritten.** Google Maps, Wistia and Box embeds need human decisions and are reported, never silently changed.
@@ -120,7 +144,7 @@ Append `-test` to the property ID (e.g. `019efefd-…-test`) and OneTrust serves
 
 ## For developers
 
-- `includes/embed/` is a **pure-PHP engine with no WordPress APIs**, vendored verbatim from the Drupal module's `src/Embed/`. Every file carries a `VENDORED from …` header. **Keep the two copies in sync** — changes belong in the Drupal module first, then get ported here with only the namespace changed (`Drupal\penn_onetrust\Embed` → `PennOnetrust\Embed`).
+- `includes/embed/` is a **pure-PHP engine with no WordPress APIs**, vendored verbatim from `src/Embed/` in [upenn/penn-onetrust-drupal](https://github.com/upenn/penn-onetrust-drupal). Every file carries a `VENDORED from …` header. **Keep the two copies in sync** — changes belong in the Drupal module first, then get ported here with only the namespace changed (`Drupal\penn_onetrust\Embed` → `PennOnetrust\Embed`). Every file in `includes/embed/` should stay byte-identical to its Drupal counterpart apart from that namespace and the header; if a diff shows anything else, one side has drifted.
 - `assets/placeholders.js` and `assets/placeholders.css` are likewise vendored from the module's `js/` and `css/`. The script's only platform difference is where it reads its settings: `window.pennOnetrustPlaceholders` here, `drupalSettings.pennOnetrust.placeholders` on Drupal.
 - Because the engine has no framework dependency, it runs standalone. `tests/consent-placeholder-smoke.php` exercises the placeholder feature end to end with no WordPress, no Composer and no PHPUnit:
 
