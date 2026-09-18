@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Penn OneTrust Implementation & Remediation
  * Plugin URI:        https://github.com/upenn/penn-onetrust-wordpress
- * Description:       Injects the OneTrust cookie consent scripts at the top of the head, audits content for embeds affected by OneTrust auto-blocking, auto-remediates where safe (Vimeo DNT, YouTube nocookie), and logs every action with rollback. Companion to the Drupal module of the same name.
- * Version:           1.0.0
+ * Description:       Injects the OneTrust cookie consent scripts at the top of the head, audits content for embeds affected by OneTrust auto-blocking, auto-remediates where safe (Vimeo DNT, YouTube nocookie), optionally wraps blocked iframes in consent placeholders, and logs every action with rollback. Companion to the Drupal module of the same name.
+ * Version:           1.1.0
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            University of Pennsylvania
@@ -47,6 +47,7 @@ require_once __DIR__ . '/includes/embed/WistiaHandler.php';
 require_once __DIR__ . '/includes/embed/BoxHandler.php';
 require_once __DIR__ . '/includes/embed/ProviderCatalog.php';
 require_once __DIR__ . '/includes/embed/CatalogHandler.php';
+require_once __DIR__ . '/includes/embed/ConsentPlaceholder.php';
 require_once __DIR__ . '/includes/embed/EmbedEngine.php';
 
 /**
@@ -63,6 +64,29 @@ function default_options(): array {
 		'cookie_button_label'=> 'Manage Cookies',
 		'render_filter'      => true,
 		'log_retention_days' => 365,
+		'add_consent_placeholders'         => false,
+		'consent_placeholder_category'     => 'C0004',
+		'consent_placeholder_heading'      => 'Content blocked by cookie preferences',
+		'consent_placeholder_message'      => 'Update your cookie preferences to view this embedded content.',
+		'consent_placeholder_button_label' => 'Manage cookie preferences',
+	];
+}
+
+/**
+ * The options the embed engine needs, in the shape its handlers expect.
+ *
+ * Mirrors Scanner::handlerOptions() / Remediator::handlerOptions() in the
+ * Drupal module so both platforms feed the shared engine identically.
+ */
+function handler_options(): array {
+	$options = options();
+	return [
+		'vimeo_dnt_value' => (string) $options['vimeo_dnt_value'],
+		'add_consent_placeholders' => (bool) $options['add_consent_placeholders'],
+		'consent_placeholder_category' => (string) $options['consent_placeholder_category'],
+		'consent_placeholder_heading' => (string) $options['consent_placeholder_heading'],
+		'consent_placeholder_message' => (string) $options['consent_placeholder_message'],
+		'consent_placeholder_button_label' => (string) $options['consent_placeholder_button_label'],
 	];
 }
 
@@ -180,9 +204,51 @@ add_filter('the_content', function (string $content): string {
 	if ($options['mode'] !== 'auto_fix' || !$options['render_filter'] || is_feed()) {
 		return $content;
 	}
-	$result = engine()->remediateHtml($content, ['vimeo_dnt_value' => $options['vimeo_dnt_value']]);
+	$result = engine()->remediateHtml($content, handler_options());
 	return $result->getHtml();
 }, 9999);
+
+/**
+ * Front-end assets for OneTrust consent placeholders.
+ *
+ * Enqueued whenever the plugin is active rather than only while the setting is
+ * on: once fixes have been applied, the gated markup lives in post content, so
+ * turning the setting off must not strip the script that restores the iframe
+ * src after consent — that would leave the embeds permanently blank. Matches
+ * the Drupal module, which attaches its library on the same reasoning. The
+ * script itself no-ops when there is nothing gated on the page.
+ */
+add_action('wp_enqueue_scripts', function (): void {
+	$options = options();
+	$base = dirname(__FILE__);
+	$js = $base . '/assets/placeholders.js';
+	$css = $base . '/assets/placeholders.css';
+
+	wp_enqueue_style(
+		'penn-onetrust-placeholders',
+		plugins_url('assets/placeholders.css', __FILE__),
+		[],
+		is_file($css) ? (string) filemtime($css) : FALSE
+	);
+	wp_enqueue_script(
+		'penn-onetrust-placeholders',
+		plugins_url('assets/placeholders.js', __FILE__),
+		[],
+		is_file($js) ? (string) filemtime($js) : FALSE,
+		FALSE
+	);
+	wp_add_inline_script(
+		'penn-onetrust-placeholders',
+		'window.pennOnetrustPlaceholders = ' . wp_json_encode([
+			'enabled' => (bool) $options['add_consent_placeholders'],
+			'category' => (string) ($options['consent_placeholder_category'] ?: 'C0004'),
+			'heading' => (string) ($options['consent_placeholder_heading'] ?: 'Content blocked by cookie preferences'),
+			'message' => (string) ($options['consent_placeholder_message'] ?: 'Update your cookie preferences to view this embedded content.'),
+			'buttonLabel' => (string) ($options['consent_placeholder_button_label'] ?: 'Manage cookie preferences'),
+		]) . ';',
+		'before'
+	);
+});
 
 /**
  * [penn_onetrust_cookie_settings] — the university-required footer link.

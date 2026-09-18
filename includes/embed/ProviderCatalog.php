@@ -10,8 +10,8 @@
  * @file
  * Data-driven catalog of embed providers, grouped by visitor impact.
  *
- * Categories and severity buckets follow the university compliance
- * triage: flag anything where OneTrust blocking would create a visible blank
+ * Categories and severity buckets follow a visitor-impact triage: flag
+ * anything where OneTrust blocking would create a visible blank
  * area, missing media, or a broken user workflow; stay silent on pure
  * analytics/tagging unless it backs a user-facing embed.
  */

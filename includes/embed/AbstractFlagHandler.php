@@ -52,10 +52,13 @@ abstract class AbstractFlagHandler extends AbstractEmbedHandler {
       if ($url !== '' && !isset($seen[$url]) && $this->matchesUrl($url)) {
         $findings[] = new Finding(
           $this->getId(),
-          Finding::STATUS_MANUAL,
+          $this->isConsentGatedTag($tag['tag']) ? Finding::STATUS_COMPLIANT : Finding::STATUS_MANUAL,
           $url,
-          $this->iframeDetail(),
-          $this->getManualGuidance()
+          $this->isConsentGatedTag($tag['tag'])
+            ? $this->iframeDetail() . ' Already gated behind a OneTrust consent placeholder.'
+            : $this->iframeDetail(),
+          $this->isConsentGatedTag($tag['tag']) ? NULL : $this->getManualGuidance(),
+          $this->isConsentGatedTag($tag['tag']) ? '' : Finding::SEVERITY_BREAKS_CONTENT
         );
         $seen[$url] = TRUE;
       }

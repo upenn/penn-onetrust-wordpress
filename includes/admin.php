@@ -9,15 +9,35 @@ namespace PennOnetrust\Admin;
 
 defined('ABSPATH') || exit;
 
-use function PennOnetrust\{default_options, engine, log_action, log_table, options};
+use function PennOnetrust\{default_options, engine, handler_options, log_action, log_table, options};
 
 const CAPABILITY = 'manage_options';
+
+/**
+ * SQL prefilter for posts worth handing to the engine.
+ *
+ * The provider patterns catch bare URLs and oEmbed-style content for the five
+ * auto-fixable providers. The generic '<iframe' pattern is what makes the
+ * catalog handler useful: every provider it knows about (reCAPTCHA, Google
+ * Forms, Qualtrics, Eventbrite…) and every unrecognized external frame is an
+ * iframe, and without this pattern those findings were only ever discovered in
+ * posts that happened to also contain a YouTube/Vimeo/Maps/Wistia/Box URL.
+ * Consent placeholders are iframe-only, so they depend on it entirely.
+ * The optanon pattern lets a re-scan see already-gated embeds and report them
+ * as compliant rather than missing them.
+ *
+ * Drupal's Scanner has no host prefilter at all — it queries every entity with
+ * a scannable field — so this list is the one place the two platforms differ in
+ * scan coverage.
+ */
 const SCAN_HOST_PATTERNS = [
 	'%youtube.com/%', '%youtube-nocookie.com/%', '%youtu.be/%',
 	'%player.vimeo.com%', '%vimeo.com/%',
 	'%google.com/maps%', '%maps.googleapis.com%', '%maps.google.com%',
 	'%wistia.com%', '%wistia.net%',
 	'%box.com/embed%',
+	'%<iframe%',
+	'%optanon-category-%',
 ];
 
 /**
@@ -110,7 +130,6 @@ function candidate_post_ids(): array {
  * @return array{rows: array[], totals: array, posts: int}
  */
 function run_scan(bool $preview): array {
-	$options = options();
 	$engine = engine();
 	$rows = [];
 	$totals = ['fixable' => 0, 'manual' => 0, 'compliant' => 0, 'severity' => ['breaks_content' => 0, 'may_break_workflow' => 0, 'needs_review' => 0]];
@@ -123,7 +142,7 @@ function run_scan(bool $preview): array {
 				continue;
 			}
 			// Preview changes: chain the auto-fix handlers over this content.
-			$previewChanges = $preview ? $engine->remediateHtml((string) $post->post_content, ['vimeo_dnt_value' => $options['vimeo_dnt_value']])->getChanges() : [];
+			$previewChanges = $preview ? $engine->remediateHtml((string) $post->post_content, handler_options())->getChanges() : [];
 			$attached = FALSE;
 
 			foreach ($engine->detect((string) $post->post_content) as $finding) {
@@ -167,7 +186,6 @@ function run_scan(bool $preview): array {
  * @return array{posts: int, changes: int}
  */
 function apply_fixes(): array {
-	$options = options();
 	$engine = engine();
 	$posts = 0;
 	$changes = 0;
@@ -175,7 +193,7 @@ function apply_fixes(): array {
 	foreach (array_chunk(candidate_post_ids(), 50) as $chunk) {
 		foreach (get_posts(['include' => $chunk, 'post_type' => 'any', 'post_status' => 'any', 'numberposts' => -1, 'suppress_filters' => TRUE]) as $post) {
 			$original = (string) $post->post_content;
-			$result = $engine->remediateHtml($original, ['vimeo_dnt_value' => $options['vimeo_dnt_value']]);
+			$result = $engine->remediateHtml($original, handler_options());
 			if (!$result->hasChanges()) {
 				continue;
 			}
@@ -222,7 +240,23 @@ function handle_save_settings(): void {
 		'cookie_button_label' => sanitize_text_field($incoming['cookie_button_label'] ?? $defaults['cookie_button_label']),
 		'render_filter' => !empty($incoming['render_filter']),
 		'log_retention_days' => max(0, (int) ($incoming['log_retention_days'] ?? $defaults['log_retention_days'])),
+		'add_consent_placeholders' => !empty($incoming['add_consent_placeholders']),
+		'consent_placeholder_category' => strtoupper(trim(sanitize_text_field($incoming['consent_placeholder_category'] ?? ''))),
+		'consent_placeholder_heading' => sanitize_text_field($incoming['consent_placeholder_heading'] ?? $defaults['consent_placeholder_heading']),
+		'consent_placeholder_message' => sanitize_textarea_field($incoming['consent_placeholder_message'] ?? $defaults['consent_placeholder_message']),
+		'consent_placeholder_button_label' => sanitize_text_field($incoming['consent_placeholder_button_label'] ?? $defaults['consent_placeholder_button_label']),
 	];
+
+	// Same guard as the Drupal form: a malformed category would silently gate
+	// embeds behind a OneTrust group that does not exist, so refuse to save it.
+	if ($clean['add_consent_placeholders'] && !preg_match('/^C\d{4}$/', $clean['consent_placeholder_category'])) {
+		wp_safe_redirect(add_query_arg('error', 'category', admin_url('options-general.php?page=penn-onetrust')));
+		exit;
+	}
+	if ($clean['consent_placeholder_category'] === '') {
+		$clean['consent_placeholder_category'] = $defaults['consent_placeholder_category'];
+	}
+
 	update_option('penn_onetrust', $clean, FALSE);
 	wp_safe_redirect(add_query_arg('updated', '1', admin_url('options-general.php?page=penn-onetrust')));
 	exit;
@@ -525,6 +559,9 @@ function render_settings_page(): void {
 	if (!empty($_GET['updated'])) {
 		echo '<div class="notice notice-success is-dismissible"><p>Settings saved.</p></div>';
 	}
+	if (($_GET['error'] ?? '') === 'category') {
+		echo '<div class="notice notice-error"><p><strong>Nothing was saved.</strong> Enter a OneTrust category ID in the format <code>C0004</code>, then submit the form again. Any other edits on this page still need to be re-entered.</p></div>';
+	}
 	if (!empty($_GET['verified'])) {
 		if (!empty($verify['ok'])) {
 			echo '<div class="notice notice-success"><p>Verified: OtAutoBlock.js is the first script in the head of your home page.</p></div>';
@@ -567,6 +604,15 @@ function render_settings_page(): void {
 	echo '<p class="description">Start in report-only mode, review the audit (Tools → OneTrust audit), then switch. All automatic rewrites are logged and reversible.</p></td></tr>';
 	echo '<tr><th>Vimeo DNT value</th><td><select name="penn_onetrust[vimeo_dnt_value]"><option value="1" ' . selected($options['vimeo_dnt_value'], '1', FALSE) . '>dnt=1 (Vimeo’s documented form)</option><option value="true" ' . selected($options['vimeo_dnt_value'], 'true', FALSE) . '>dnt=true</option></select></td></tr>';
 	echo '<tr><th>Filter content at render time</th><td><label><input type="checkbox" name="penn_onetrust[render_filter]" value="1" ' . checked((bool) $options['render_filter'], TRUE, FALSE) . '> Rewrite post content as it renders (auto-fix mode only) — a safety net in addition to bulk fixes</label></td></tr>';
+	echo '</table></details>';
+
+	echo '<details class="penn-onetrust-form-section"' . ($options['add_consent_placeholders'] ? ' open' : '') . '><summary>Blocked-content placeholders</summary><table class="form-table">';
+	echo '<tr><th>Placeholders</th><td><label><input type="checkbox" name="penn_onetrust[add_consent_placeholders]" value="1" ' . checked((bool) $options['add_consent_placeholders'], TRUE, FALSE) . '> Add placeholders for iframe embeds that OneTrust will block</label>';
+	echo '<p class="description">When auto-fix mode is enabled and fixes are applied, manual iframe embeds in the “Breaks embedded content” and “May break a form or transaction” buckets are wrapped in a visitor-facing placeholder and loaded only after the selected OneTrust category is active. UserWay accessibility widgets are skipped and should be exempt from blocking instead.</p></td></tr>';
+	echo '<tr><th>OneTrust category ID</th><td><input type="text" class="small-text" maxlength="5" name="penn_onetrust[consent_placeholder_category]" value="' . esc_attr($options['consent_placeholder_category']) . '"><p class="description">Usually <code>C0004</code> for targeting/marketing cookies. Use the category ID configured in your OneTrust template.</p></td></tr>';
+	echo '<tr><th>Placeholder heading</th><td><input type="text" class="regular-text" name="penn_onetrust[consent_placeholder_heading]" value="' . esc_attr($options['consent_placeholder_heading']) . '"></td></tr>';
+	echo '<tr><th>Placeholder message</th><td><textarea class="large-text" rows="2" name="penn_onetrust[consent_placeholder_message]">' . esc_textarea($options['consent_placeholder_message']) . '</textarea></td></tr>';
+	echo '<tr><th>Preference button label</th><td><input type="text" class="regular-text" name="penn_onetrust[consent_placeholder_button_label]" value="' . esc_attr($options['consent_placeholder_button_label']) . '"></td></tr>';
 	echo '</table></details>';
 
 	echo '<details class="penn-onetrust-form-section"><summary>Footer link and log</summary><table class="form-table">';

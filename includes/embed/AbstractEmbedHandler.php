@@ -60,6 +60,14 @@ abstract class AbstractEmbedHandler implements EmbedHandlerInterface {
   }
 
   /**
+   * Whether a tag is already gated by OneTrust category blocking.
+   */
+  protected function isConsentGatedTag(string $tag): bool {
+    return preg_match('/\bdata-src\s*=/i', $tag) === 1
+      && preg_match('/\bclass\s*=\s*(["\'])(?:(?!\1).)*\boptanon-category-C\d{4}\b(?:(?!\1).)*\1/is', $tag) === 1;
+  }
+
+  /**
    * Finds bare URLs in plain text (e.g. oEmbed media source fields).
    *
    * Complete tags are stripped first so URLs inside attributes (plain links,

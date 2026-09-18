@@ -137,13 +137,14 @@ final class CatalogHandler extends AbstractEmbedHandler {
       if ($entry = ProviderCatalog::match($url)) {
         $key = $entry['id'] . ':' . $url;
         if (!isset($seen[$key])) {
+          $isGated = $this->isConsentGatedTag($tag['tag']);
           $findings[] = new Finding(
             $entry['id'],
-            Finding::STATUS_MANUAL,
+            $isGated ? Finding::STATUS_COMPLIANT : Finding::STATUS_MANUAL,
             $url,
-            $entry['label'] . ' embed.',
-            $entry['guidance'] ?? self::guidanceFor($entry['severity']),
-            $entry['severity']
+            $entry['label'] . ($isGated ? ' embed already gated behind a OneTrust consent placeholder.' : ' embed.'),
+            $isGated ? NULL : ($entry['guidance'] ?? self::guidanceFor($entry['severity'])),
+            $isGated ? '' : $entry['severity']
           );
           $seen[$key] = TRUE;
         }
@@ -153,13 +154,16 @@ final class CatalogHandler extends AbstractEmbedHandler {
       // External frame with a visible but unrecognized provider.
       $key = self::OTHER_EXTERNAL . ':' . $url;
       if (!isset($seen[$key])) {
+        $isGated = $this->isConsentGatedTag($tag['tag']);
         $findings[] = new Finding(
           self::OTHER_EXTERNAL,
-          Finding::STATUS_MANUAL,
+          $isGated ? Finding::STATUS_COMPLIANT : Finding::STATUS_MANUAL,
           $url,
-          'External embed whose provider is not in the catalog.',
-          self::guidanceFor(Finding::SEVERITY_NEEDS_REVIEW),
-          Finding::SEVERITY_NEEDS_REVIEW
+          $isGated
+            ? 'External embed already gated behind a OneTrust consent placeholder.'
+            : 'External embed whose provider is not in the catalog.',
+          $isGated ? NULL : self::guidanceFor(Finding::SEVERITY_NEEDS_REVIEW),
+          $isGated ? '' : Finding::SEVERITY_NEEDS_REVIEW
         );
         $seen[$key] = TRUE;
       }

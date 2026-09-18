@@ -89,7 +89,19 @@ final class EmbedEngine {
     }
     // Residual findings: what still needs human attention after the fix pass,
     // including embed types this engine does not auto-fix.
-    foreach ($this->detect($result->getHtml()) as $finding) {
+    $findings = $this->detect($result->getHtml());
+    if (!empty($options['add_consent_placeholders'])) {
+      $placeholder = (new ConsentPlaceholder())->wrap($result->getHtml(), $findings, $options);
+      if ($placeholder->hasChanges()) {
+        $result->setHtml($placeholder->getHtml());
+        foreach ($placeholder->getChanges() as $change) {
+          $result->addChange($change['embed_type'], $change['from'], $change['to'], $change['description']);
+        }
+        $findings = $this->detect($result->getHtml());
+      }
+    }
+
+    foreach ($findings as $finding) {
       if ($finding->status === Finding::STATUS_MANUAL) {
         $result->addFinding($finding);
       }
