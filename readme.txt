@@ -4,7 +4,7 @@ Tags: cookies, gdpr, privacy, onetrust, consent
 Requires at least: 6.2
 Requires PHP: 8.0
 Tested up to: 6.7
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,6 +26,7 @@ When OneTrust auto-blocking is switched on, embeds already in your content break
 * Skips pure analytics and tagging on purpose — nothing visibly breaks when those are blocked, and reporting them buries the findings that matter.
 * Bulk remediation with one click; every change is logged with its original value and can be rolled back individually. WordPress revisions are a second safety net.
 * Ships the university-required "Manage Cookies" footer button (`ot-sdk-show-settings`) as a toggle or a `[penn_onetrust_cookie_settings]` shortcode.
+* Optionally **hides the banner on non-production hostnames** (dev/staging), so the persistent consent banner never gets in the way of testing there.
 
 = Blocked-content placeholders =
 
@@ -69,11 +70,19 @@ So that turning the placeholder setting off never strands already-gated embeds w
 
 Append `-test` to the property ID (e.g. `019efefd-…-test`). OneTrust then serves the test version of the consent scripts and banner, so nothing is recorded against production consent data. Remove the suffix before launch.
 
+= How do I hide the banner on dev and staging sites? =
+
+Enable "Hide the banner on non-production hostnames" on the settings page and list the hostnames. On those hosts the OneTrust scripts are not injected at all: no banner, no auto-blocking, and consent placeholders load their embeds unconditionally, so the site behaves as fully consented for testers. A pattern like `*.staging.example.com` matches subdomains only — never the bare domain — so production cannot be suppressed by a wildcard. On Pantheon, enter dev/test/multidev platform domains exactly (e.g. `dev-my-site.pantheonsite.io`) rather than a wildcard, which would also match your live environment. Never list a hostname that serves production.
+
 = Where can I add another embed provider? =
 
 `includes/embed/ProviderCatalog.php` is plain data. The engine in `includes/embed/` is vendored verbatim from the Drupal module (https://github.com/upenn/penn-onetrust-drupal) — make changes there first, then port them here so the two platforms cannot drift.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: hide the consent banner on non-production hostnames (Settings → Penn OneTrust). On the listed hostnames the OneTrust scripts are not injected at all — no banner and no auto-blocking — and consent placeholders load their embeds unconditionally, so a dev or staging site behaves as fully consented for testers. The "Manage Cookies" button is hidden there too, since OneTrust is not loaded to open a preference center. Hostname matching follows the Drupal module exactly: one hostname per line, `#` comments allowed, `*.example.com` matches subdomains only (never the bare domain, so production is never suppressed by a wildcard). Off by default; seeded with common local dev hosts. On Pantheon, enter dev/test/multidev platform domains exactly rather than a wildcard. The "Verify head order" check treats a suppressed home host as a pass rather than a missing snippet.
+* Added `tests/banner-suppressor-smoke.php`, a dependency-free smoke test for the hostname matching, ported from the Drupal module's unit tests.
 
 = 1.1.0 =
 * Added optional blocked-content placeholders: manual iframe findings in the *Breaks embedded content* and *May break a form or transaction* buckets can be wrapped in a OneTrust-gated placeholder, with the iframe `src` moved to `data-src` and restored on consent. Off by default; configurable category ID, heading, message and button label. UserWay widgets and *Needs review* findings are skipped.
@@ -86,6 +95,9 @@ Append `-test` to the property ID (e.g. `019efefd-…-test`). OneTrust then serv
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Adds an off-by-default option to hide the banner on non-production hostnames. Nothing changes on existing sites until you enable it on the settings page.
 
 = 1.1.0 =
 Adds optional consent placeholders for blocked iframe embeds, off by default. The audit now also finds catalog-provider embeds in posts without a video/map URL, so expect the first scan after upgrading to report more findings than before.

@@ -3,7 +3,7 @@
  * Plugin Name:       Penn OneTrust Implementation & Remediation
  * Plugin URI:        https://github.com/upenn/penn-onetrust-wordpress
  * Description:       Injects the OneTrust cookie consent scripts at the top of the head, audits content for embeds affected by OneTrust auto-blocking, auto-remediates where safe (Vimeo DNT, YouTube nocookie), optionally wraps blocked iframes in consent placeholders, and logs every action with rollback. Companion to the Drupal module of the same name.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            University of Pennsylvania
@@ -49,6 +49,7 @@ require_once __DIR__ . '/includes/embed/ProviderCatalog.php';
 require_once __DIR__ . '/includes/embed/CatalogHandler.php';
 require_once __DIR__ . '/includes/embed/ConsentPlaceholder.php';
 require_once __DIR__ . '/includes/embed/EmbedEngine.php';
+require_once __DIR__ . '/includes/BannerSuppressor.php';
 
 /**
  * Default option values. Nothing site- or account-specific ships here.
@@ -69,6 +70,10 @@ function default_options(): array {
 		'consent_placeholder_heading'      => 'Content blocked by cookie preferences',
 		'consent_placeholder_message'      => 'Update your cookie preferences to view this embedded content.',
 		'consent_placeholder_button_label' => 'Manage cookie preferences',
+		'suppress_banner'                  => false,
+		// Seed list mirrors the Drupal module's update hook: common local dev
+		// hosts only. It does nothing until suppress_banner is switched on.
+		'suppress_banner_hosts'            => "localhost\n127.0.0.1\n*.lndo.site\n*.ddev.site\n*.local\n*.test",
 	];
 }
 
@@ -177,6 +182,10 @@ add_action('penn_onetrust_purge', function (): void {
  * Ordering caveat: wp_head runs where the theme calls it; scripts hard-coded
  * in header.php above wp_head() still load first. Use the "Verify head order"
  * button on the settings page or manual injection when that applies.
+ *
+ * On suppressed (non-production) hosts the scripts never load: no banner and
+ * no auto-blocking. The placeholder script still loads (see below) so
+ * already-remediated embeds render unconditionally for testers.
  */
 add_action('wp_head', function (): void {
 	$options = options();
@@ -184,6 +193,9 @@ add_action('wp_head', function (): void {
 		return;
 	}
 	if ($options['skip_admin'] && is_admin()) {
+		return;
+	}
+	if (BannerSuppressor::isSuppressed($options)) {
 		return;
 	}
 	$guid = esc_attr($options['domain_script']);
@@ -241,6 +253,7 @@ add_action('wp_enqueue_scripts', function (): void {
 		'penn-onetrust-placeholders',
 		'window.pennOnetrustPlaceholders = ' . wp_json_encode([
 			'enabled' => (bool) $options['add_consent_placeholders'],
+			'suppressed' => BannerSuppressor::isSuppressed($options),
 			'category' => (string) ($options['consent_placeholder_category'] ?: 'C0004'),
 			'heading' => (string) ($options['consent_placeholder_heading'] ?: 'Content blocked by cookie preferences'),
 			'message' => (string) ($options['consent_placeholder_message'] ?: 'Update your cookie preferences to view this embedded content.'),
@@ -252,9 +265,15 @@ add_action('wp_enqueue_scripts', function (): void {
 
 /**
  * [penn_onetrust_cookie_settings] — the university-required footer link.
+ *
+ * Hidden on suppressed hosts, where the button cannot work: OneTrust never
+ * loads, so there is no preference center for it to open.
  */
 add_shortcode('penn_onetrust_cookie_settings', function ($atts): string {
 	$options = options();
+	if (BannerSuppressor::isSuppressed($options)) {
+		return '';
+	}
 	$label = $atts['label'] ?? $options['cookie_button_label'];
 	return '<button type="button" class="ot-sdk-show-settings penn-onetrust-cookie-button">' . esc_html($label) . '</button>';
 });
@@ -267,6 +286,9 @@ add_action('wp_footer', function (): void {
 	if (!$options['cookie_button'] || $options['cookie_button_label'] === '') {
 		return;
 	}
+	if (BannerSuppressor::isSuppressed($options)) {
+		return;
+	}
 	echo '<button type="button" class="ot-sdk-show-settings penn-onetrust-cookie-button">' . esc_html($options['cookie_button_label']) . '</button>';
 });
 
@@ -274,7 +296,7 @@ add_action('wp_footer', function (): void {
  * Minimal footer button styling, overridable by the theme.
  */
 add_action('wp_enqueue_scripts', function (): void {
-	if (!options()['cookie_button']) {
+	if (!options()['cookie_button'] || BannerSuppressor::isSuppressed()) {
 		return;
 	}
 	wp_register_style('penn-onetrust-cookie-button', FALSE);
