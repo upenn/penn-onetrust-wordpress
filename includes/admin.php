@@ -9,6 +9,7 @@ namespace PennOnetrust\Admin;
 
 defined('ABSPATH') || exit;
 
+use PennOnetrust\BannerSuppressor;
 use function PennOnetrust\{default_options, engine, handler_options, log_action, log_table, options};
 
 const CAPABILITY = 'manage_options';
@@ -245,12 +246,20 @@ function handle_save_settings(): void {
 		'consent_placeholder_heading' => sanitize_text_field($incoming['consent_placeholder_heading'] ?? $defaults['consent_placeholder_heading']),
 		'consent_placeholder_message' => sanitize_textarea_field($incoming['consent_placeholder_message'] ?? $defaults['consent_placeholder_message']),
 		'consent_placeholder_button_label' => sanitize_text_field($incoming['consent_placeholder_button_label'] ?? $defaults['consent_placeholder_button_label']),
+		'suppress_banner' => !empty($incoming['suppress_banner']),
+		'suppress_banner_hosts' => trim(sanitize_textarea_field($incoming['suppress_banner_hosts'] ?? '')),
 	];
 
 	// Same guard as the Drupal form: a malformed category would silently gate
 	// embeds behind a OneTrust group that does not exist, so refuse to save it.
 	if ($clean['add_consent_placeholders'] && !preg_match('/^C\d{4}$/', $clean['consent_placeholder_category'])) {
 		wp_safe_redirect(add_query_arg('error', 'category', admin_url('options-general.php?page=penn-onetrust')));
+		exit;
+	}
+	// Same guard as the Drupal form: suppression switched on with no hostnames
+	// would be a silent no-op, so require at least one pattern or turn it off.
+	if ($clean['suppress_banner'] && BannerSuppressor::parsePatterns($clean['suppress_banner_hosts']) === []) {
+		wp_safe_redirect(add_query_arg('error', 'suppress_hosts', admin_url('options-general.php?page=penn-onetrust')));
 		exit;
 	}
 	if ($clean['consent_placeholder_category'] === '') {
@@ -358,20 +367,31 @@ function handle_export(): void {
  */
 function handle_verify(): void {
 	guard('verify');
-	$response = wp_remote_get(home_url('/'), ['timeout' => 15]);
+	$options = options();
 	$verdict = ['ok' => FALSE, 'first_script' => '', 'time' => time()];
-	if (is_wp_error($response)) {
-		$verdict['note'] = 'Could not fetch the home page: ' . $response->get_error_message();
+	// On suppressed hosts the scripts are deliberately absent; that is not
+	// an ordering problem to report. home_url() is what gets fetched below,
+	// so match suppression against that host, not the admin request's.
+	$home_host = (string) wp_parse_url(home_url(), PHP_URL_HOST);
+	if ($options['suppress_banner'] && BannerSuppressor::hostMatches($home_host, (string) $options['suppress_banner_hosts'])) {
+		$verdict['ok'] = TRUE;
+		$verdict['note'] = 'The banner is suppressed on ' . $home_host . ' (non-production hostname), so the OneTrust scripts are intentionally not injected.';
 	}
 	else {
-		$html = (string) wp_remote_retrieve_body($response);
-		$head = preg_match('/<head\b.*<\/head>/is', $html, $m) ? $m[0] : '';
-		if ($head !== '' && preg_match('/<script\b[^>]*>/i', $head, $tag)) {
-			$verdict['first_script'] = $tag[0];
-			$verdict['ok'] = stripos($tag[0], 'OtAutoBlock.js') !== FALSE;
+		$response = wp_remote_get(home_url('/'), ['timeout' => 15]);
+		if (is_wp_error($response)) {
+			$verdict['note'] = 'Could not fetch the home page: ' . $response->get_error_message();
 		}
 		else {
-			$verdict['note'] = 'No scripts found in the head; the OneTrust snippet may be missing.';
+			$html = (string) wp_remote_retrieve_body($response);
+			$head = preg_match('/<head\b.*<\/head>/is', $html, $m) ? $m[0] : '';
+			if ($head !== '' && preg_match('/<script\b[^>]*>/i', $head, $tag)) {
+				$verdict['first_script'] = $tag[0];
+				$verdict['ok'] = stripos($tag[0], 'OtAutoBlock.js') !== FALSE;
+			}
+			else {
+				$verdict['note'] = 'No scripts found in the head; the OneTrust snippet may be missing.';
+			}
 		}
 	}
 	update_option('penn_onetrust_head_check', $verdict, FALSE);
@@ -562,9 +582,12 @@ function render_settings_page(): void {
 	if (($_GET['error'] ?? '') === 'category') {
 		echo '<div class="notice notice-error"><p><strong>Nothing was saved.</strong> Enter a OneTrust category ID in the format <code>C0004</code>, then submit the form again. Any other edits on this page still need to be re-entered.</p></div>';
 	}
+	if (($_GET['error'] ?? '') === 'suppress_hosts') {
+		echo '<div class="notice notice-error"><p><strong>Nothing was saved.</strong> List at least one hostname to suppress the banner on, or turn the option off. Any other edits on this page still need to be re-entered.</p></div>';
+	}
 	if (!empty($_GET['verified'])) {
 		if (!empty($verify['ok'])) {
-			echo '<div class="notice notice-success"><p>Verified: OtAutoBlock.js is the first script in the head of your home page.</p></div>';
+			printf('<div class="notice notice-success"><p>%s</p></div>', esc_html($verify['note'] ?? 'Verified: OtAutoBlock.js is the first script in the head of your home page.'));
 		}
 		else {
 			printf('<div class="notice notice-error"><p>%s</p></div>', esc_html(($verify['note'] ?? 'Another script loads before OtAutoBlock.js.') . ($verify['first_script'] ?? '') . ' — switch to manual mode and paste the snippet before all scripts in header.php, or remove hard-coded theme scripts.'));
@@ -595,6 +618,10 @@ function render_settings_page(): void {
 	echo '<pre class="penn-onetrust-snippet">' . esc_html($snippet) . '</pre>';
 	echo '</td></tr>';
 	echo '<tr><th>Skip on admin screens</th><td><label><input type="checkbox" name="penn_onetrust[skip_admin]" value="1" ' . checked((bool) $options['skip_admin'], TRUE, FALSE) . '> Do not inject on wp-admin requests</label></td></tr>';
+	echo '<tr><th>Non-production sites</th><td><label><input type="checkbox" name="penn_onetrust[suppress_banner]" value="1" ' . checked((bool) $options['suppress_banner'], TRUE, FALSE) . '> Hide the banner on non-production hostnames</label>';
+	echo '<p class="description">On the hostnames listed below, the OneTrust scripts are not injected at all: no banner, no auto-blocking, and blocked-content placeholders load their embeds unconditionally. Meant for development and staging sites where the persistent banner gets in the way of testing. Applies to plugin injection only — in manual mode, remove the snippet from your theme on those sites instead.</p>';
+	echo '<p class="description"><label for="penn-onetrust-suppress-hosts">Non-production hostnames — one per line; lines starting with # are ignored:</label><br><textarea id="penn-onetrust-suppress-hosts" class="large-text" rows="5" name="penn_onetrust[suppress_banner_hosts]">' . esc_textarea($options['suppress_banner_hosts']) . '</textarea>';
+	echo 'A pattern like <code>*.staging.example.com</code> matches subdomains only, never the bare domain. On Pantheon, enter dev/test/multidev platform domains exactly (e.g. <code>dev-my-site.pantheonsite.io</code>) rather than a wildcard, which would also match your live environment. Because settings are normally deployed unchanged to every environment, list only hostnames that do not serve production — never your production hostname.</p></td></tr>';
 	echo '</table></details>';
 
 	echo '<details open class="penn-onetrust-form-section"><summary>Embed remediation</summary><table class="form-table">';

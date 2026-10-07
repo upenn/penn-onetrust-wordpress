@@ -15,6 +15,7 @@ Written for **site owners and site administrators** — no coding is needed for 
 3. **Automatically fixes the two safe cases**, and, if you enable it, adds visitor-facing placeholders around blocked iframe embeds.
 4. **Reports everything it will not fix**, with plain-language guidance for each item.
 5. **Logs every action** (what changed, where, when, and by whom) with one-click rollback.
+6. **Optionally hides the banner on non-production hostnames** (dev/staging) so testing there is never interrupted by the consent banner.
 
 **Report-only by default.** From activation until you explicitly switch to auto-fix mode, the plugin changes nothing on your site. It only reads and reports.
 
@@ -106,13 +107,26 @@ So the plugin ships two safeguards:
 
 Append `-test` to the property ID (e.g. `019efefd-…-test`) and OneTrust serves the test version of the consent scripts. The banner and cookie behavior run exactly as in production, but consent is not recorded against the production property — useful on a staging or multidev environment. **Remove the `-test` suffix before going live.**
 
+## Hiding the banner on non-production sites
+
+The persistent consent banner gets in the way when clients are testing a dev or staging site. Settings → Penn OneTrust has a **"Hide the banner on non-production hostnames"** option with a hostname list. On a matching host the OneTrust scripts are not injected at all: no banner, no auto-blocking, and consent placeholders load their embeds unconditionally, so the site under test behaves as fully consented. The "Manage Cookies" button is hidden there too, since OneTrust is not loaded for it to open a preference center.
+
+Hostname matching follows the Drupal module exactly:
+
+- One hostname per line; lines starting with `#` are comments.
+- A bare hostname (`dev.example.com`) matches only that exact host.
+- `*.example.com` matches any subdomain but **never** `example.com` itself, so production is never suppressed by a wildcard intended for its dev sites.
+- A leading dot (`.example.com`) behaves like the wildcard form.
+
+Because settings are normally deployed unchanged to every environment, list only hostnames that do not serve production — never your production hostname. On Pantheon, enter dev/test/multidev platform domains exactly (e.g. `dev-my-site.pantheonsite.io`) rather than a wildcard, which would also match the live environment. The option is off by default; when enabled it applies to plugin injection only — in manual mode, remove the snippet from your theme on those sites instead.
+
 ---
 
 ## Drupal companion module
 
 **→ [upenn/penn-onetrust-drupal](https://github.com/upenn/penn-onetrust-drupal)**
 
-Penn sites on Drupal 10/11 use the companion module instead of this plugin. The two are deliberately kept at feature parity: the same embed engine (shared verbatim — see [For developers](#for-developers)), the same severity buckets, the same report-only-first model, the same optional consent placeholders, the same action log with rollback, and the same university "Manage Cookies" requirement.
+Penn sites on Drupal 10/11 use the companion module instead of this plugin. The two are deliberately kept at feature parity: the same embed engine (shared verbatim — see [For developers](#for-developers)), the same severity buckets, the same report-only-first model, the same optional consent placeholders, the same non-production banner suppression, the same action log with rollback, and the same university "Manage Cookies" requirement.
 
 Where the platforms differ:
 

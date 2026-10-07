@@ -10,6 +10,7 @@
 
   var DEFAULTS = {
     enabled: false,
+    suppressed: false,
     category: 'C0004',
     heading: 'Content blocked by cookie preferences',
     message: 'Update your cookie preferences to view this embedded content.',
@@ -87,7 +88,7 @@
 
   function decorateBlockedIframes() {
     var config = settings();
-    if (!config.enabled) {
+    if (!config.enabled || config.suppressed) {
       return;
     }
 
@@ -113,7 +114,10 @@
 
     document.querySelectorAll('[data-penn-onetrust-placeholder="true"]').forEach(function (wrapper) {
       var category = wrapper.getAttribute('data-onetrust-category') || 'C0004';
-      var consented = hasConsent(category, eventGroups);
+      // When the banner is suppressed (non-production host), OneTrust never
+      // loads and can never grant consent: load everything so the site under
+      // test behaves as fully consented.
+      var consented = settings().suppressed || hasConsent(category, eventGroups);
       var message = wrapper.querySelector('.penn-onetrust-placeholder__message');
       var iframe = wrapper.querySelector('iframe[data-src]');
 
