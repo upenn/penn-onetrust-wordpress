@@ -1,0 +1,8 @@
+services:
+  wordpress:
+    environment:
+      WORDPRESS_CONFIG_EXTRA: ''
+
+  nginx:
+    ports: !override
+      - "${PENN_ONETRUST_SINGLE_PORT:-8081}:80"

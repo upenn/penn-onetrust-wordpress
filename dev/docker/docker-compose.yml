@@ -1,0 +1,63 @@
+services:
+  database:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: wordpress
+      MARIADB_ROOT_PASSWORD: local-root-password
+    volumes:
+      - database_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-h", "localhost", "-u", "root", "-plocal-root-password"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  wordpress:
+    image: wordpress:php8.3-fpm-alpine
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: database:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_ALLOW_MULTISITE', true);
+    volumes:
+      - wordpress_data:/var/www/html
+      - ../../plugin:/var/www/html/wp-content/plugins/penn-onetrust:ro
+
+  wpcli:
+    image: wordpress:cli-php8.3
+    profiles:
+      - tools
+    depends_on:
+      database:
+        condition: service_healthy
+    entrypoint: ["wp", "--allow-root"]
+    environment:
+      WORDPRESS_DB_HOST: database:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: wordpress
+    volumes:
+      - wordpress_data:/var/www/html
+      - ../../plugin:/var/www/html/wp-content/plugins/penn-onetrust:ro
+
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on:
+      - wordpress
+    ports:
+      - "${PENN_ONETRUST_SUBDIRECTORY_PORT:-8080}:80"
+    volumes:
+      - wordpress_data:/var/www/html:ro
+      - ../../plugin:/var/www/html/wp-content/plugins/penn-onetrust:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  database_data:
+  wordpress_data:

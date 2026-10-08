@@ -1,0 +1,8 @@
+a.penn-onetrust-settings-trigger {
+  cursor: pointer;
+}
+
+a.penn-onetrust-settings-trigger:hover,
+a.penn-onetrust-settings-trigger:focus-visible {
+  text-decoration: underline;
+}

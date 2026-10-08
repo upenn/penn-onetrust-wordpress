@@ -1,0 +1,4 @@
+services:
+  nginx:
+    ports: !override
+      - "${PENN_ONETRUST_SUBDOMAIN_PORT:-8082}:80"
