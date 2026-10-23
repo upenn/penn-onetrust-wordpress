@@ -27,7 +27,7 @@ Every finding carries two labels: a **status** (whether the plugin can fix it) a
 
 | Severity bucket | What lands here |
 |---|---|
-| **Breaks embedded content** | Blocked embeds leave a visible blank area or missing media: video (YouTube, Vimeo, Panopto, Brightcove, Kaltura, Mediasite, TED), audio/podcast (SoundCloud, Spotify, Simplecast, Acast), social (Twitter/X, Facebook, Instagram, Substack), documents/data (Google Docs/Sheets/Drive, Box, Airtable, Smartsheet, Notion, Power BI, Infogram), maps/tours/calendars (Google Maps, YouVisit, Google Calendar), and interactive widgets (Intercom, Padlet, Skedda, Wistia) |
+| **Breaks embedded content** | Blocked embeds leave a visible blank area or missing media: video (YouTube, Vimeo, Panopto, Brightcove, Kaltura, Mediasite, TED), audio/podcast (SoundCloud, Spotify, Simplecast, Acast, Libsyn, Buzzsprout, Podbean, Apple Podcasts, Megaphone, Omny Studio, Transistor, Captivate), social (Twitter/X, Facebook, Instagram, Substack), documents/data (Google Docs/Sheets/Drive, Box, Airtable, Smartsheet, Notion, Power BI, Infogram), maps/tours/calendars (Google Maps, YouVisit, Google Calendar), and interactive widgets (Intercom, Padlet, Skedda, Wistia) |
 | **May break a form or transaction** | The embed backs a workflow: reCAPTCHA (blocked reCAPTCHA usually means forms cannot be submitted), Pardot/Salesforce forms, Gravity Forms, Google Forms, Wufoo, Qualtrics, Constant Contact, Eventbrite registration, Stripe embedded checkout |
 | **Needs review — provider unclear** | Frames the URL alone can't explain: `about:blank` and no-src helper frames, local/relative frames, and external embeds not yet in the catalog |
 
