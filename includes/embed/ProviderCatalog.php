@@ -47,6 +47,14 @@ final class ProviderCatalog {
     'simplecast' => ['label' => 'Simplecast', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['simplecast.com']],
     'acast' => ['label' => 'Acast', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['acast.com']],
     'spotify' => ['label' => 'Spotify', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['spotify.com']],
+    'libsyn' => ['label' => 'Libsyn', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['libsyn.com']],
+    'buzzsprout' => ['label' => 'Buzzsprout', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['buzzsprout.com']],
+    'podbean' => ['label' => 'Podbean', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['podbean.com']],
+    'apple_podcasts' => ['label' => 'Apple Podcasts', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['podcasts.apple.com']],
+    'megaphone' => ['label' => 'Megaphone', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['megaphone.fm']],
+    'omny' => ['label' => 'Omny Studio', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['omny.fm']],
+    'transistor' => ['label' => 'Transistor', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['transistor.fm']],
+    'captivate' => ['label' => 'Captivate', 'category' => 'audio', 'severity' => Finding::SEVERITY_BREAKS_CONTENT, 'hosts' => ['captivate.fm']],
 
     // -------------------------------------------------- forms/surveys.
     'recaptcha' => [

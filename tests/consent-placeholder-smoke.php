@@ -165,6 +165,11 @@ $hostile = $engine->remediateHtml($post, array_merge($on, [
 check('hostile heading is not emitted raw', !str_contains($hostile->getHtml(), '<script>alert(1)</script>'));
 check('hostile heading is escaped', str_contains($hostile->getHtml(), '&lt;script&gt;'));
 
+// Catalogued podcast players are eligible for placeholders.
+$podcast = $engine->remediateHtml('<iframe src="https://play.libsyn.com/embed/episode/id/36397035/height/392"></iframe>', $on);
+check('libsyn podcast is wrapped in a placeholder', str_contains($podcast->getHtml(), 'data-penn-onetrust-placeholder="true"'));
+check('libsyn change is attributed to libsyn', array_column($podcast->getChanges(), 'embed_type') === ['libsyn']);
+
 // ---------------------------------------------------------------------------
 
 printf("%d assertion(s) passed\n", $passed);
