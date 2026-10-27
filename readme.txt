@@ -41,7 +41,7 @@ Note that placeholders are written into post content, so switching the setting b
 == Installation ==
 
 1. Copy the `penn-onetrust` folder to `wp-content/plugins/` and activate the plugin.
-2. Open Settings → Penn OneTrust. The property ID ("domain script ID") is pre-filled with the university-wide default; edit it only if your site has its own.
+2. Open Settings → Penn OneTrust. The property ID ("domain script ID") is pre-filled with the university-wide default; every site on the upenn.edu domain shares it, so change it only if OneTrust has issued your site its own ID.
 3. Click "Verify head order now" and address any warning.
 4. Open Tools → OneTrust audit and run the first scan.
 5. Review the findings, click "Preview fixes" to see exact before/after URLs, then switch Mode to auto-fix when you are ready.

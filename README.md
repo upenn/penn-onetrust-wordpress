@@ -60,7 +60,7 @@ Configure the category ID and the three visitor-facing strings under **Settings 
 Requires WordPress 6.2+ and PHP 8.0+.
 
 1. Copy the `penn-onetrust` folder to `wp-content/plugins/`, or upload the zip under **Plugins → Add New**, then activate it.
-2. Open **Settings → Penn OneTrust**. The **domain script ID** is pre-filled with the university-wide OneTrust property; edit it only if your site has its own.
+2. Open **Settings → Penn OneTrust**. The **domain script ID** is pre-filled with the university-wide OneTrust property; every site on the upenn.edu domain shares it, so change it only if OneTrust has issued your site its own ID.
 3. Click **Verify head order now** and address any warning (see below).
 4. Open **Tools → OneTrust audit** and run the first scan.
 
