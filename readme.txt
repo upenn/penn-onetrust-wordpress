@@ -4,7 +4,7 @@ Tags: cookies, gdpr, privacy, onetrust, consent
 Requires at least: 6.2
 Requires PHP: 8.0
 Tested up to: 6.7
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -80,6 +80,12 @@ Enable "Hide the banner on non-production hostnames" on the settings page and li
 
 == Changelog ==
 
+= 1.2.1 =
+* Changed: the plugin no longer injects `OtAutoBlock.js`. Penn does not use OneTrust's script auto-blocking, so only `otSDKStub.js` and `OptanonWrapper` are added, by the plugin and in the manual snippet.
+* "Verify head order" now checks that `otSDKStub.js` is the first script in the head (it previously checked for `OtAutoBlock.js`).
+* Added Libsyn and other podcast hosts to the provider catalog.
+* Settings page: clarified that the domain script ID is shared across upenn.edu.
+
 = 1.2.0 =
 * New: hide the consent banner on non-production hostnames (Settings → Penn OneTrust). On the listed hostnames the OneTrust scripts are not injected at all — no banner and no auto-blocking — and consent placeholders load their embeds unconditionally, so a dev or staging site behaves as fully consented for testers. The "Manage Cookies" button is hidden there too, since OneTrust is not loaded to open a preference center. Hostname matching follows the Drupal module exactly: one hostname per line, `#` comments allowed, `*.example.com` matches subdomains only (never the bare domain, so production is never suppressed by a wildcard). Off by default; seeded with common local dev hosts. On Pantheon, enter dev/test/multidev platform domains exactly rather than a wildcard. The "Verify head order" check treats a suppressed home host as a pass rather than a missing snippet.
 * Added `tests/banner-suppressor-smoke.php`, a dependency-free smoke test for the hostname matching, ported from the Drupal module's unit tests.
@@ -95,6 +101,9 @@ Enable "Hide the banner on non-production hostnames" on the settings page and li
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.1 =
+Stops injecting OtAutoBlock.js. If you use manual mode, delete the OtAutoBlock.js script line from your theme's header.php; updating the plugin does not change your theme.
 
 = 1.2.0 =
 Adds an off-by-default option to hide the banner on non-production hostnames. Nothing changes on existing sites until you enable it on the settings page.

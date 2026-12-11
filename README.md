@@ -92,7 +92,9 @@ Both render a `button.ot-sdk-show-settings`, which OneTrust wires up to the pref
 
 ## The script-ordering requirement (please read this one)
 
-OneTrust's auto-blocking only works if `OtAutoBlock.js` is the **first script** in the page `<head>`. Non-script tags before it (`<meta charset>`, `<title>`) are fine.
+The OneTrust SDK (`otSDKStub.js`) should be the **first script** in the page `<head>`, so the banner and consent state load before anything else runs. Non-script tags before it (`<meta charset>`, `<title>`) are fine.
+
+The plugin does **not** inject `OtAutoBlock.js`. Penn does not use OneTrust's script auto-blocking, so only the SDK stub and the `OptanonWrapper` function are added.
 
 **What this plugin guarantees:** the OneTrust tags are printed on `wp_head` at priority `-9999`, so they come before every script added by WordPress core, by other plugins, and by your theme's `functions.php`.
 
