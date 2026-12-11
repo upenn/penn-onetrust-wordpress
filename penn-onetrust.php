@@ -3,7 +3,7 @@
  * Plugin Name:       Penn OneTrust Implementation & Remediation
  * Plugin URI:        https://github.com/upenn/penn-onetrust-wordpress
  * Description:       Injects the OneTrust cookie consent scripts at the top of the head, audits content for embeds affected by OneTrust auto-blocking, auto-remediates where safe (Vimeo DNT, YouTube nocookie), optionally wraps blocked iframes in consent placeholders, and logs every action with rollback. Companion to the Drupal module of the same name.
- * Version:           1.2.0
+ * Version:           1.2.1
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            University of Pennsylvania
