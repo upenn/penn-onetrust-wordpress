@@ -40,7 +40,7 @@ Note that placeholders are written into post content, so switching the setting b
 
 == Installation ==
 
-1. Copy the `penn-onetrust` folder to `wp-content/plugins/` and activate the plugin.
+1. Download the latest release from https://github.com/upenn/penn-onetrust-wordpress/releases (the repository is public). Rename the unzipped folder to `penn-onetrust`, copy it to `wp-content/plugins/`, and activate the plugin.
 2. Open Settings → Penn OneTrust. The property ID ("domain script ID") is pre-filled with the university-wide default; every site on the upenn.edu domain shares it, so change it only if OneTrust has issued your site its own ID.
 3. Click "Verify head order now" and address any warning.
 4. Open Tools → OneTrust audit and run the first scan.
