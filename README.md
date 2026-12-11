@@ -59,12 +59,18 @@ Configure the category ID and the three visitor-facing strings under **Settings 
 
 Requires WordPress 6.2+ and PHP 8.0+.
 
-1. Copy the `penn-onetrust` folder to `wp-content/plugins/`, or upload the zip under **Plugins → Add New**, then activate it.
+1. Get the plugin into `wp-content/plugins/penn-onetrust/`. The repository is public, so no GitHub account or token is needed.
+   - **Download:** get the source code zip for the latest release from [Releases](https://github.com/upenn/penn-onetrust-wordpress/releases). It unzips to a folder named `penn-onetrust-wordpress-<version>`; rename it to `penn-onetrust` and copy it into `wp-content/plugins/`. Keep the `penn-onetrust` name so later updates replace the same plugin instead of installing a second copy.
+   - **Git:** `git clone --branch 1.2.1 https://github.com/upenn/penn-onetrust-wordpress.git wp-content/plugins/penn-onetrust` (use the latest release tag).
+
+   Then activate **Penn OneTrust Implementation & Remediation** under **Plugins**.
 2. Open **Settings → Penn OneTrust**. The **domain script ID** is pre-filled with the university-wide OneTrust property; every site on the upenn.edu domain shares it, so change it only if OneTrust has issued your site its own ID.
 3. Click **Verify head order now** and address any warning (see below).
 4. Open **Tools → OneTrust audit** and run the first scan.
 
 Both admin screens require the `manage_options` capability.
+
+**Updating:** download the new release the same way and replace the contents of `wp-content/plugins/penn-onetrust/`, or run `git fetch --tags && git checkout <new-tag>` in that folder. Settings and the action log are kept. Check the release notes for anything to do by hand; for example, 1.2.1 asks manual-mode sites to remove `OtAutoBlock.js` from `header.php`.
 
 ## Your first audit
 
