@@ -200,7 +200,6 @@ add_action('wp_head', function (): void {
 	}
 	$guid = esc_attr($options['domain_script']);
 	echo "\n<!-- OneTrust Cookies Consent Notice start for this site -->\n";
-	echo '<script type="text/javascript" src="https://cdn.cookielaw.org/consent/' . $guid . '/OtAutoBlock.js"></script>' . "\n";
 	echo '<script src="https://cdn.cookielaw.org/scripttemplates/otSDKStub.js" type="text/javascript" charset="UTF-8" data-domain-script="' . $guid . '"></script>' . "\n";
 	echo '<script type="text/javascript">function OptanonWrapper() { }</script>' . "\n";
 	echo "<!-- OneTrust Cookies Consent Notice end for this site -->\n";
