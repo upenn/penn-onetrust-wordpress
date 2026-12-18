@@ -439,7 +439,7 @@ function render_audit_page(): void {
 		['label' => 'Domain script ID', 'value' => $options['domain_script'] !== '' ? $options['domain_script'] : 'Not set', 'state' => $options['domain_script'] !== '' ? 'ok' : 'error'],
 	];
 
-	render_header('OneTrust embed audit', 'Finds embeds affected by OneTrust auto-blocking. Safe fixes are applied only when you allow them, and every change is logged and reversible.', $statuses);
+	render_header('OneTrust embed audit', 'Finds third-party embeds that set cookies before consent. Safe fixes are applied only when you allow them, and every change is logged and reversible.', $statuses);
 
 	$scan_url = wp_nonce_url(admin_url('admin-post.php?action=penn_onetrust_scan&kind=scan'), 'penn_onetrust_scan');
 	$preview_url = wp_nonce_url(admin_url('admin-post.php?action=penn_onetrust_scan&kind=preview'), 'penn_onetrust_scan');
@@ -618,7 +618,7 @@ function render_settings_page(): void {
 	echo '</td></tr>';
 	echo '<tr><th>Skip on admin screens</th><td><label><input type="checkbox" name="penn_onetrust[skip_admin]" value="1" ' . checked((bool) $options['skip_admin'], TRUE, FALSE) . '> Do not inject on wp-admin requests</label></td></tr>';
 	echo '<tr><th>Non-production sites</th><td><label><input type="checkbox" name="penn_onetrust[suppress_banner]" value="1" ' . checked((bool) $options['suppress_banner'], TRUE, FALSE) . '> Hide the banner on non-production hostnames</label>';
-	echo '<p class="description">On the hostnames listed below, the OneTrust scripts are not injected at all: no banner, no auto-blocking, and blocked-content placeholders load their embeds unconditionally. Meant for development and staging sites where the persistent banner gets in the way of testing. Applies to plugin injection only — in manual mode, remove the snippet from your theme on those sites instead.</p>';
+	echo '<p class="description">On the hostnames listed below, the OneTrust scripts are not injected at all: no banner, and blocked-content placeholders load their embeds unconditionally. Meant for development and staging sites where the persistent banner gets in the way of testing. Applies to plugin injection only — in manual mode, remove the snippet from your theme on those sites instead.</p>';
 	echo '<p class="description"><label for="penn-onetrust-suppress-hosts">Non-production hostnames — one per line; lines starting with # are ignored:</label><br><textarea id="penn-onetrust-suppress-hosts" class="large-text" rows="5" name="penn_onetrust[suppress_banner_hosts]">' . esc_textarea($options['suppress_banner_hosts']) . '</textarea>';
 	echo 'A pattern like <code>*.staging.example.com</code> matches subdomains only, never the bare domain. On Pantheon, enter dev/test/multidev platform domains exactly (e.g. <code>dev-my-site.pantheonsite.io</code>) rather than a wildcard, which would also match your live environment. Because settings are normally deployed unchanged to every environment, list only hostnames that do not serve production — never your production hostname.</p></td></tr>';
 	echo '</table></details>';

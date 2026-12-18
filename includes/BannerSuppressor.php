@@ -19,7 +19,7 @@ namespace PennOnetrust;
  *
  * Site owners keep one configuration across environments; the host list is
  * what makes the same config behave differently per environment. Suppression
- * means the scripts are never injected: no banner, no auto-blocking, and the
+ * means the scripts are never injected: no banner, no consent gating, and the
  * placeholder JavaScript loads remediated embeds unconditionally so testing
  * still works.
  */
