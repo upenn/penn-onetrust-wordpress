@@ -8,13 +8,13 @@ Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Injects the OneTrust cookie consent scripts, audits content for embeds affected by OneTrust auto-blocking, and auto-remediates where a safe fix exists. Every change is logged and reversible.
+Injects the OneTrust cookie consent scripts, audits content for third-party embeds that set cookies before consent, and auto-remediates where a safe fix exists. Every change is logged and reversible.
 
 == Description ==
 
 Companion plugin to the University of Pennsylvania's OneTrust Implementation & Remediation Drupal module, sharing the same embed engine so a site behaves identically on either platform. Penn sites on Drupal 10/11 should use the module instead: https://github.com/upenn/penn-onetrust-drupal
 
-When OneTrust auto-blocking is switched on, embeds already in your content break or keep setting cookies: OneTrust can only block what loads after it, and some providers need a privacy-friendly URL to behave. This plugin puts the OneTrust scripts as early in the head as WordPress allows, then finds and fixes the embeds that auto-blocking breaks — leaving anything that needs a human decision to a human.
+Penn does not use OneTrust's script auto-blocking, so embeds already in your content load and set cookies whether or not the visitor has consented. Some providers have a privacy-friendly URL that avoids this; the rest need to be held back until consent or replaced with a link. This plugin puts the OneTrust scripts as early in the head as WordPress allows, then finds those embeds and fixes the safe cases — leaving anything that needs a human decision to a human.
 
 **Report-only by default.** From activation until you switch to auto-fix mode, nothing on your site is modified.
 
@@ -72,7 +72,7 @@ Append `-test` to the property ID (e.g. `019efefd-…-test`). OneTrust then serv
 
 = How do I hide the banner on dev and staging sites? =
 
-Enable "Hide the banner on non-production hostnames" on the settings page and list the hostnames. On those hosts the OneTrust scripts are not injected at all: no banner, no auto-blocking, and consent placeholders load their embeds unconditionally, so the site behaves as fully consented for testers. A pattern like `*.staging.example.com` matches subdomains only — never the bare domain — so production cannot be suppressed by a wildcard. On Pantheon, enter dev/test/multidev platform domains exactly (e.g. `dev-my-site.pantheonsite.io`) rather than a wildcard, which would also match your live environment. Never list a hostname that serves production.
+Enable "Hide the banner on non-production hostnames" on the settings page and list the hostnames. On those hosts the OneTrust scripts are not injected at all: no banner, and consent placeholders load their embeds unconditionally, so the site behaves as fully consented for testers. A pattern like `*.staging.example.com` matches subdomains only — never the bare domain — so production cannot be suppressed by a wildcard. On Pantheon, enter dev/test/multidev platform domains exactly (e.g. `dev-my-site.pantheonsite.io`) rather than a wildcard, which would also match your live environment. Never list a hostname that serves production.
 
 = Where can I add another embed provider? =
 

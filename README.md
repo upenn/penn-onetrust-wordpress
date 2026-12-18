@@ -2,7 +2,7 @@
 
 A WordPress plugin for the University of Pennsylvania. Companion to the [Drupal module of the same name](https://github.com/upenn/penn-onetrust-drupal) — both share the same embed engine, so a site behaves identically on either platform.
 
-**What problem does it solve?** When OneTrust cookie auto-blocking is switched on for a Penn site, third-party embeds already on the page break or silently keep setting cookies: the OneTrust script can only block what loads *after* it, and some embed providers need a privacy-friendly URL to behave. This plugin (1) puts the OneTrust scripts as early in the page `<head>` as WordPress allows, and (2) finds and fixes the embeds that auto-blocking breaks, without touching anything a human should decide.
+**What problem does it solve?** Penn does not use OneTrust's script auto-blocking, so third-party embeds already on a page (videos, maps, forms, podcasts) load and set cookies whether or not the visitor has consented. Some providers have a privacy-friendly URL that avoids this; the rest need to be held back until consent or replaced with a link. This plugin (1) puts the OneTrust consent scripts as early in the page `<head>` as WordPress allows, and (2) finds those embeds, fixes the safe cases, and reports the rest, without touching anything a human should decide.
 
 Written for **site owners and site administrators** — no coding is needed for anything described below. A section for developers is at the end.
 
@@ -10,9 +10,9 @@ Written for **site owners and site administrators** — no coding is needed for 
 
 ## What it does
 
-1. **Injects the OneTrust cookie consent scripts** (banner + auto-blocking) at the earliest `wp_head` priority.
-2. **Audits your content** for embeds affected by auto-blocking — posts, pages and public custom post types.
-3. **Automatically fixes the two safe cases**, and, if you enable it, adds visitor-facing placeholders around blocked iframe embeds.
+1. **Injects the OneTrust cookie consent scripts** (banner and preference center) at the earliest `wp_head` priority.
+2. **Audits your content** for third-party embeds that set cookies before consent — posts, pages and public custom post types.
+3. **Automatically fixes the two safe cases**, and, if you enable it, holds iframe embeds behind consent placeholders.
 4. **Reports everything it will not fix**, with plain-language guidance for each item.
 5. **Logs every action** (what changed, where, when, and by whom) with one-click rollback.
 6. **Optionally hides the banner on non-production hostnames** (dev/staging) so testing there is never interrupted by the consent banner.
@@ -117,7 +117,7 @@ Append `-test` to the property ID (e.g. `019efefd-…-test`) and OneTrust serves
 
 ## Hiding the banner on non-production sites
 
-The persistent consent banner gets in the way when clients are testing a dev or staging site. Settings → Penn OneTrust has a **"Hide the banner on non-production hostnames"** option with a hostname list. On a matching host the OneTrust scripts are not injected at all: no banner, no auto-blocking, and consent placeholders load their embeds unconditionally, so the site under test behaves as fully consented. The "Manage Cookies" button is hidden there too, since OneTrust is not loaded for it to open a preference center.
+The persistent consent banner gets in the way when clients are testing a dev or staging site. Settings → Penn OneTrust has a **"Hide the banner on non-production hostnames"** option with a hostname list. On a matching host the OneTrust scripts are not injected at all: no banner, and consent placeholders load their embeds unconditionally, so the site under test behaves as fully consented. The "Manage Cookies" button is hidden there too, since OneTrust is not loaded for it to open a preference center.
 
 Hostname matching follows the Drupal module exactly:
 

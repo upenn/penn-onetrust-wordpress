@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Penn OneTrust Implementation & Remediation
  * Plugin URI:        https://github.com/upenn/penn-onetrust-wordpress
- * Description:       Injects the OneTrust cookie consent scripts at the top of the head, audits content for embeds affected by OneTrust auto-blocking, auto-remediates where safe (Vimeo DNT, YouTube nocookie), optionally wraps blocked iframes in consent placeholders, and logs every action with rollback. Companion to the Drupal module of the same name.
+ * Description:       Injects the OneTrust cookie consent scripts at the top of the head, audits content for third-party embeds that set cookies before consent, auto-remediates where safe (Vimeo DNT, YouTube nocookie), optionally wraps blocked iframes in consent placeholders, and logs every action with rollback. Companion to the Drupal module of the same name.
  * Version:           1.2.1
  * Requires at least: 6.2
  * Requires PHP:      8.0
@@ -184,7 +184,7 @@ add_action('penn_onetrust_purge', function (): void {
  * button on the settings page or manual injection when that applies.
  *
  * On suppressed (non-production) hosts the scripts never load: no banner and
- * no auto-blocking. The placeholder script still loads (see below) so
+ * no consent gating. The placeholder script still loads (see below) so
  * already-remediated embeds render unconditionally for testers.
  */
 add_action('wp_head', function (): void {
